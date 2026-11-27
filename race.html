@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тараканье Казино</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; cursor: none; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 30% 20%, #1a0a3a 0%, #0a0818 40%, #050510 100%);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    #bgCanvas, #fxCanvas {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+    }
+    #bgCanvas { z-index: 0; }
+    #fxCanvas { z-index: 50; }
+
+    .cursor {
+      position: fixed; width: 22px; height: 22px;
+      border: 2px solid #ffd700;
+      border-radius: 50%;
+      pointer-events: none; z-index: 10000;
+      transform: translate(-50%, -50%);
+      transition: width 0.12s, height 0.12s, background 0.12s, border-color 0.12s;
+      box-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 25px rgba(255,180,0,0.3);
+    }
+    .cursor.clicked {
+      width: 42px; height: 42px;
+      background: rgba(255,215,0,0.4);
+      border-color: #fff;
+      box-shadow: 0 0 25px rgba(255,215,0,0.9), 0 0 50px rgba(255,150,0,0.5);
+    }
+    .cursor-dot {
+      position: fixed; width: 7px; height: 7px;
+      background: #ffd700; border-radius: 50%;
+      pointer-events: none; z-index: 10001;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px #ffd700, 0 0 20px rgba(255,200,0,0.6);
+    }
+    .cursor-trail {
+      position: fixed; border-radius: 50%;
+      pointer-events: none; z-index: 9997;
+      transform: translate(-50%, -50%);
+      animation: trailFade 0.65s ease-out forwards;
+    }
+    @keyframes trailFade {
+      0% { opacity: 0.8; transform: translate(-50%,-50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%,-50%) scale(0.15); }
+    }
+    .click-trail {
+      position: fixed; border-radius: 50%;
+      pointer-events: none; z-index: 9996;
+      transform: translate(-50%, -50%);
+      border: 2px solid;
+      animation: clickTrailExpand 0.85s ease-out forwards;
+    }
+    @keyframes clickTrailExpand {
+      0% { width: 15px; height: 15px; opacity: 1; }
+      100% { width: 130px; height: 130px; opacity: 0; }
+    }
+
+    body.shake { animation: screenShake 0.45s ease-out; }
+    @keyframes screenShake {
+      0%,100%{transform:translate(0,0)}
+      12%{transform:translate(-8px,4px)}
+      25%{transform:translate(8px,-6px)}
+      40%{transform:translate(-6px,7px)}
+      55%{transform:translate(6px,-3px)}
+      70%{transform:translate(-3px,4px)}
+    }
+    body.win-pulse { animation: bgPulse 1s ease; }
+    @keyframes bgPulse {
+      0%,100%{filter:brightness(1)}
+      35%{filter:brightness(1.35) saturate(1.3)}
+    }
+
+    .balance-bar {
+      position: fixed; top: 14px; right: 14px;
+      background: rgba(0,0,0,0.8); backdrop-filter: blur(12px);
+      padding: 10px 20px; border-radius: 50px;
+      font-size: 1.15rem; font-weight: 700;
+      border: 1px solid rgba(255,215,0,0.4); z-index: 300;
+      box-shadow: 0 0 18px rgba(255,215,0,0.15);
+    }
+    .balance-bar span { color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
+
+    h1 {
+      font-size: 2rem; margin: 12px 0 16px; position: relative; z-index: 2;
+      background: linear-gradient(90deg,#ffd700,#ff8c00,#ffd700);
+      background-size: 200% auto;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      animation: shine 2.8s linear infinite;
+      filter: drop-shadow(0 0 12px rgba(255,180,0,0.5));
+      letter-spacing: 1px;
+    }
+    @keyframes shine { to { background-position: 200% center; } }
+
+    .setup {
+      width: 100%; max-width: 980px;
+      display: flex; gap: 12px; margin-bottom: 12px;
+      flex-wrap: wrap; justify-content: center; position: relative; z-index: 2;
+    }
+    .roach-card {
+      background: rgba(25,20,50,0.92);
+      border-radius: 14px; padding: 14px 16px;
+      width: 210px;
+      border: 2px solid transparent;
+      transition: all 0.25s;
+      position: relative; user-select: none;
+      backdrop-filter: blur(6px);
+    }
+    .roach-card.selected {
+      border-color: #ffd700;
+      box-shadow: 0 0 28px rgba(255,215,0,0.45), inset 0 0 18px rgba(255,215,0,0.08);
+      transform: scale(1.05);
+      background: rgba(40,30,20,0.95);
+    }
+    .roach-card.selected::after {
+      content: '✓ ВЫБРАН';
+      position: absolute;
+      top: -10px; right: 10px;
+      background: linear-gradient(135deg,#ffd700,#f5a623);
+      color: #111;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(255,180,0,0.5);
+      letter-spacing: 0.5px;
+    }
+    .roach-card h3 {
+      font-size: 0.82rem; color: #aaa; margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .odds {
+      background: #0e0a1c; padding: 2px 9px; border-radius: 10px;
+      font-size: 0.78rem; color: #4ade80; font-weight: 700;
+    }
+    .roach-card input[type="text"] {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: none; background: #0e0a1c; color: #fff;
+      font-size: 0.95rem; margin-bottom: 8px; outline: none; cursor: text;
+    }
+    .roach-card input:focus { box-shadow: 0 0 0 2px #ffd700; }
+
+    .bet-btn {
+      width: 100%; padding: 10px; border-radius: 8px;
+      border: 2px solid #3a3355; background: #15102a;
+      color: #ccc; font-size: 0.88rem; cursor: none;
+      transition: all 0.15s; font-weight: 600; position: relative; z-index: 5;
+    }
+    .bet-btn:hover { border-color: #ffd700; color: #ffd700; }
+    .bet-btn.active {
+      background: linear-gradient(135deg,#ffd700,#f5a623);
+      border-color: #ffd700; color: #111;
+      box-shadow: 0 0 16px rgba(255,215,0,0.5);
+    }
+
+    .add-card {
+      width: 210px; border-radius: 14px;
+      border: 2px dashed #3a3355; background: rgba(15,10,30,0.6);
+      display: flex; align-items: center; justify-content: center;
+      cursor: none; transition: all 0.2s;
+      min-height: 115px; color: #555; font-size: 2.2rem;
+    }
+    .add-card:hover { border-color: #ffd700; color: #ffd700; background: rgba(30,20,50,0.7); }
+
+    .bet-panel {
+      width: 100%; max-width: 980px;
+      background: rgba(15,10,30,0.85);
+      border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; gap: 8px;
+      align-items: center; justify-content: center;
+      position: relative; z-index: 2;
+    }
+    .bet-panel label { color: #777; font-size: 0.9rem; }
+    .bet-amount input {
+      width: 95px; padding: 7px 10px; border-radius: 8px;
+      border: none; background: #0e0a1c; color: #ffd700;
+      font-size: 1.1rem; font-weight: 700; text-align: center; outline: none; cursor: text;
+    }
+    .chip {
+      padding: 6px 12px; border-radius: 16px;
+      background: #15102a; border: 1px solid #2a2440;
+      color: #bbb; cursor: none; font-size: 0.85rem; transition: all 0.15s;
+    }
+    .chip:hover { background: #ffd700; color: #111; border-color: #ffd700; }
+
+    .track-container {
+      width: 100%; max-width: 980px;
+      background: rgba(18,14,35,0.95);
+      border-radius: 14px; padding: 12px 0 16px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.55);
+      position: relative; overflow: hidden; z-index: 2;
+    }
+    .speed-lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0; }
+    .speed-lines.active { opacity: 1; }
+    .speed-line {
+      position: absolute; height: 2px;
+      background: linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent);
+      animation: speedMove 0.28s linear infinite;
+    }
+    @keyframes speedMove { from{transform:translateX(-80px)} to{transform:translateX(100vw)} }
+
+    .track {
+      position: relative; height: 68px; margin: 4px 0;
+      background: linear-gradient(90deg,#14102a,#1e1838,#14102a);
+      border-top: 1px dashed #2a2440; border-bottom: 1px dashed #2a2440;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .track.selected-lane {
+      background: linear-gradient(90deg,#2a2010,#3a2e18,#2a2010);
+      box-shadow: inset 0 0 30px rgba(255,180,0,0.12);
+    }
+    .track:first-child { border-top: none; }
+
+    .finish-line {
+      position: absolute; right: 34px; top: 0; bottom: 0; width: 8px;
+      background: repeating-linear-gradient(0deg,#fff 0 10px,#111 10px 20px);
+      z-index: 5; box-shadow: 0 0 20px rgba(255,255,255,0.4);
+    }
+    .finish-line.explode { animation: finishBoom 0.55s ease-out; }
+    @keyframes finishBoom {
+      0%{box-shadow:0 0 20px rgba(255,255,255,0.4)}
+      40%{box-shadow:0 0 70px 18px rgba(255,215,0,0.75)}
+      100%{box-shadow:0 0 20px rgba(255,255,255,0.4)}
+    }
+    .finish-label {
+      position: absolute; right: 9px; top: 50%;
+      transform: translateY(-50%) rotate(90deg);
+      font-size: 0.65rem; font-weight: bold; letter-spacing: 1px; opacity: 0.5;
+    }
+    .lane-label {
+      position: absolute; left: 6px; top: 2px;
+      font-size: 0.72rem; color: #777; font-weight: 600; z-index: 2;
+    }
+    .track.selected-lane .lane-label {
+      color: #ffd700;
+      text-shadow: 0 0 8px rgba(255,200,0,0.5);
+    }
+
+    .cockroach {
+      position: absolute; left: 16px; top: 50%;
+      transform: translateY(-50%);
+      width: 62px; height: 30px; z-index: 10;
+      will-change: left, filter;
+    }
+    .cockroach.leader {
+      filter: drop-shadow(0 0 12px rgba(255,215,0,0.95)) drop-shadow(0 0 24px rgba(255,160,0,0.5));
+    }
+    .cockroach.bet-on {
+      filter: drop-shadow(0 0 8px rgba(255,215,0,0.7));
+    }
+    .cockroach.leader.bet-on {
+      filter: drop-shadow(0 0 14px rgba(255,215,0,1)) drop-shadow(0 0 28px rgba(255,160,0,0.6));
+    }
+
+    .cockroach .body {
+      position: absolute; width: 36px; height: 18px;
+      background: linear-gradient(180deg,#5c4033,#3d2b1f);
+      border-radius: 45% 50% 50% 45%; left: 4px; top: 6px;
+      box-shadow: inset 0 -2px 5px rgba(0,0,0,0.4);
+    }
+    .cockroach .head {
+      position: absolute; width: 14px; height: 12px;
+      background: linear-gradient(180deg,#4a3225,#2e1f15);
+      border-radius: 50%; right: 0; top: 7px; z-index: 2;
+    }
+    .cockroach .antenna {
+      position: absolute; width: 2px; height: 13px;
+      background: #2a1a10; border-radius: 2px; top: -5px;
+      transform-origin: bottom center;
+    }
+    .cockroach .antenna.left  { right: 2px; transform: rotate(35deg); }
+    .cockroach .antenna.right { right: 8px; transform: rotate(-35deg); }
+    .cockroach .eye {
+      position: absolute; width: 3px; height: 3px;
+      background: #111; border-radius: 50%; top: 3px;
+    }
+    .cockroach .eye.l { right: 2px; }
+    .cockroach .eye.r { right: 7px; }
+    .cockroach .leg {
+      position: absolute; width: 2.5px; height: 11px;
+      background: #2a1a10; border-radius: 2px; transform-origin: top center;
+    }
+    .cockroach .leg.b1 { left: 5px;  top: 20px; transform: rotate(-30deg); }
+    .cockroach .leg.b2 { left: 11px; top: 20px; transform: rotate(20deg); }
+    .cockroach .leg.m1 { left: 17px; top: 21px; transform: rotate(-25deg); }
+    .cockroach .leg.m2 { left: 23px; top: 21px; transform: rotate(15deg); }
+    .cockroach .leg.f1 { left: 28px; top: 20px; transform: rotate(-20deg); }
+    .cockroach .leg.f2 { left: 34px; top: 20px; transform: rotate(10deg); }
+
+    .cockroach.running .antenna.left  { animation: antL 0.11s infinite alternate; }
+    .cockroach.running .antenna.right { animation: antR 0.11s infinite alternate; }
+    .cockroach.running .leg.b1 { animation: legB1 0.09s infinite alternate; }
+    .cockroach.running .leg.b2 { animation: legB2 0.09s infinite alternate; }
+    .cockroach.running .leg.m1 { animation: legM1 0.09s infinite alternate; }
+    .cockroach.running .leg.m2 { animation: legM2 0.09s infinite alternate; }
+    .cockroach.running .leg.f1 { animation: legF1 0.09s infinite alternate; }
+    .cockroach.running .leg.f2 { animation: legF2 0.09s infinite alternate; }
+    .cockroach.running .body   { animation: bodyBob 0.09s infinite alternate; }
+
+    @keyframes antL  { from{transform:rotate(20deg)} to{transform:rotate(48deg)} }
+    @keyframes antR  { from{transform:rotate(-48deg)} to{transform:rotate(-20deg)} }
+    @keyframes legB1 { from{transform:rotate(-40deg)} to{transform:rotate(-10deg)} }
+    @keyframes legB2 { from{transform:rotate(5deg)} to{transform:rotate(35deg)} }
+    @keyframes legM1 { from{transform:rotate(-35deg)} to{transform:rotate(-5deg)} }
+    @keyframes legM2 { from{transform:rotate(0deg)} to{transform:rotate(30deg)} }
+    @keyframes legF1 { from{transform:rotate(-30deg)} to{transform:rotate(0deg)} }
+    @keyframes legF2 { from{transform:rotate(-5deg)} to{transform:rotate(25deg)} }
+    @keyframes bodyBob { from{transform:translateY(0)} to{transform:translateY(-2px)} }
+
+    .cockroach.c0 .body { background: linear-gradient(180deg,#6b4c35,#3d2b1f); }
+    .cockroach.c0 .head { background: linear-gradient(180deg,#5a3d2a,#2e1f15); }
+    .cockroach.c1 .body { background: linear-gradient(180deg,#9b3a2a,#5c2218); }
+    .cockroach.c1 .head { background: linear-gradient(180deg,#7b2a1c,#3d1510); }
+    .cockroach.c2 .body { background: linear-gradient(180deg,#4a5c35,#2d3d1f); }
+    .cockroach.c2 .head { background: linear-gradient(180deg,#3a4a2a,#1e2e15); }
+    .cockroach.c3 .body { background: linear-gradient(180deg,#3a4a6b,#1f2d3d); }
+    .cockroach.c3 .head { background: linear-gradient(180deg,#2a3a5a,#15202e); }
+    .cockroach.c4 .body { background: linear-gradient(180deg,#6b3a5c,#3d1f2d); }
+    .cockroach.c4 .head { background: linear-gradient(180deg,#5a2a4a,#2e1520); }
+    .cockroach.c5 .body { background: linear-gradient(180deg,#5c6b3a,#2d3d1f); }
+    .cockroach.c5 .head { background: linear-gradient(180deg,#4a5a2a,#202e15); }
+
+    .trail {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 14px; height: 6px; border-radius: 50%;
+      pointer-events: none; z-index: 8; opacity: 0.45; filter: blur(2px);
+    }
+    .dust {
+      position: absolute; width: 5px; height: 5px;
+      background: #8a7a60; border-radius: 50%;
+      pointer-events: none; z-index: 7;
+      animation: dustFly 0.4s ease-out forwards;
+    }
+    @keyframes dustFly {
+      0%{opacity:0.6;transform:translate(0,0) scale(1)}
+      100%{opacity:0;transform:translate(-24px,12px) scale(0.2)}
+    }
+
+    .controls {
+      margin-top: 16px; display: flex; gap: 12px;
+      flex-wrap: wrap; justify-content: center; position: relative; z-index: 2;
+    }
+    button.main {
+      padding: 13px 34px; font-size: 1.15rem; font-weight: 800;
+      border: none; border-radius: 50px; cursor: none;
+      transition: all 0.2s; letter-spacing: 0.5px;
+    }
+    #startBtn {
+      background: linear-gradient(135deg,#ffd700,#ff8c00); color: #111;
+      box-shadow: 0 4px 22px rgba(255,140,0,0.4);
+    }
+    #startBtn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: 0 7px 30px rgba(255,140,0,0.55);
+    }
+    #startBtn:disabled { opacity: 0.4; cursor: none; transform: none; }
+    #resetBtn { background: #1e1835; color: #bbb; }
+    #resetBtn:hover { background: #2a2440; }
+
+    #crankBtn {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(34,197,94,0.35);
+    }
+    #crankBtn:hover {
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: 0 7px 28px rgba(34,197,94,0.5);
+    }
+
+    .result {
+      margin-top: 14px; font-size: 1.3rem; font-weight: 800;
+      min-height: 50px; text-align: center; line-height: 1.4;
+      position: relative; z-index: 2;
+    }
+    .result.big-win {
+      color: #4ade80;
+      text-shadow: 0 0 18px rgba(74,222,128,0.7);
+      animation: bigPulse 0.7s ease; font-size: 1.5rem;
+    }
+    .result.lose {
+      color: #f87171;
+      animation: shakeText 0.45s ease;
+    }
+    @keyframes bigPulse {
+      0%{transform:scale(0.5);opacity:0}
+      50%{transform:scale(1.15)}
+      100%{transform:scale(1);opacity:1}
+    }
+    @keyframes shakeText {
+      0%,100%{transform:translateX(0)}
+      25%{transform:translateX(-10px)}
+      50%{transform:translateX(10px)}
+      75%{transform:translateX(-5px)}
+    }
+
+    .flash {
+      position: fixed; inset: 0; z-index: 100;
+      pointer-events: none; opacity: 0; transition: opacity 0.08s;
+    }
+    .flash.gold { background: radial-gradient(circle,rgba(255,215,0,0.35) 0%,transparent 65%); }
+    .flash.white { background: rgba(255,255,255,0.22); }
+    .flash.show { opacity: 1; }
+
+    .shockwave {
+      position: absolute; border-radius: 50%;
+      border: 3px solid rgba(255,215,0,0.65);
+      pointer-events: none; z-index: 20;
+      animation: shock 0.6s ease-out forwards;
+    }
+    @keyframes shock {
+      0%{width:16px;height:16px;opacity:1}
+      100%{width:300px;height:300px;opacity:0}
+    }
+
+    /* ===== МОДАЛКА С МАШИНКОЙ ===== */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(8px);
+      z-index: 500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: linear-gradient(180deg, #1a1535 0%, #0f0c20 100%);
+      border-radius: 20px;
+      padding: 28px 32px;
+      width: 90%;
+      max-width: 420px;
+      border: 1px solid rgba(255,215,0,0.25);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 40px rgba(255,180,0,0.1);
+      position: relative;
+      text-align: center;
+    }
+    .modal h2 {
+      font-size: 1.4rem;
+      margin-bottom: 6px;
+      color: #ffd700;
+    }
+    .modal .hint {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 20px;
+    }
+    .modal-close {
+      position: absolute;
+      top: 12px; right: 16px;
+      background: none; border: none;
+      color: #888; font-size: 1.5rem;
+      cursor: none; line-height: 1;
+      transition: color 0.15s;
+    }
+    .modal-close:hover { color: #ffd700; }
+
+    .machine {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 0 auto 18px;
+      user-select: none;
+    }
+
+    /* Корпус машинки */
+    .machine-body {
+      position: absolute;
+      width: 140px; height: 140px;
+      left: 40px; top: 40px;
+      background: linear-gradient(145deg, #3a3555, #1e1a30);
+      border-radius: 20px;
+      border: 3px solid #4a4560;
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.5), 0 8px 25px rgba(0,0,0,0.4);
+    }
+    .machine-body::before {
+      content: '';
+      position: absolute;
+      width: 50px; height: 50px;
+      left: 50%; top: 50%;
+      transform: translate(-50%,-50%);
+      background: radial-gradient(circle, #2a2540, #15122a);
+      border-radius: 50%;
+      border: 2px solid #555;
+    }
+
+    /* Центральная ось */
+    .machine-hub {
+      position: absolute;
+      width: 28px; height: 28px;
+      left: 50%; top: 50%;
+      transform: translate(-50%,-50%);
+      background: linear-gradient(145deg, #666, #333);
+      border-radius: 50%;
+      border: 2px solid #888;
+      z-index: 5;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    }
+
+    /* Ручка */
+    .crank-arm {
+      position: absolute;
+      width: 90px; height: 14px;
+      left: 50%; top: 50%;
+      margin-left: -7px;
+      margin-top: -7px;
+      transform-origin: 7px 7px;
+      z-index: 4;
+      transition: none;
+    }
+    .crank-arm-inner {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #888, #ccc, #888);
+      border-radius: 7px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .crank-handle {
+      position: absolute;
+      right: -18px; top: 50%;
+      transform: translateY(-50%);
+      width: 36px; height: 36px;
+      background: linear-gradient(145deg, #ffd700, #c9a000);
+      border-radius: 50%;
+      border: 3px solid #fff3;
+      box-shadow: 0 0 15px rgba(255,200,0,0.5), 0 3px 8px rgba(0,0,0,0.4);
+      cursor: none;
+    }
+    .crank-handle:hover {
+      box-shadow: 0 0 25px rgba(255,200,0,0.8), 0 3px 8px rgba(0,0,0,0.4);
+    }
+
+    .machine-earned {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #4ade80;
+      margin-bottom: 4px;
+      text-shadow: 0 0 12px rgba(74,222,128,0.5);
+      min-height: 32px;
+    }
+    .machine-session {
+      font-size: 0.9rem;
+      color: #aaa;
+      margin-bottom: 12px;
+    }
+    .machine-rpm {
+      font-size: 0.8rem;
+      color: #666;
+      margin-bottom: 8px;
+    }
+
+    .collect-btn {
+      padding: 12px 28px;
+      border-radius: 50px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: none;
+      transition: all 0.2s;
+      box-shadow: 0 4px 15px rgba(34,197,94,0.3);
+    }
+    .collect-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 22px rgba(34,197,94,0.45);
+    }
+    .collect-btn:disabled {
+      opacity: 0.4;
+      transform: none;
+      cursor: none;
+    }
+
+    @media (max-width: 600px) {
+      h1 { font-size: 1.4rem; }
+      .roach-card, .add-card { width: 155px; }
+      .cockroach { transform: translateY(-50%) scale(0.72); }
+      * { cursor: auto; }
+      .cursor, .cursor-dot, .cursor-trail, .click-trail { display: none !important; }
+      .machine { width: 180px; height: 180px; }
+      .machine-body { width: 110px; height: 110px; left: 35px; top: 35px; }
+    }
+  
+
+    #treeBtn {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(22,163,74,0.35);
+    }
+    #treeBtn:hover {
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: 0 7px 28px rgba(22,163,74,0.5);
+    }
+
+    .tree-modal .modal {
+      max-width: 640px;
+      width: 96%;
+      padding: 22px 22px 26px;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .tree-stage {
+      position: relative;
+      width: 100%;
+      height: 480px;
+      background:
+        radial-gradient(ellipse 120% 80% at 50% -10%, #1a3a5c 0%, transparent 50%),
+        radial-gradient(ellipse at 20% 80%, rgba(80,40,120,0.25) 0%, transparent 40%),
+        radial-gradient(ellipse at 80% 70%, rgba(20,60,40,0.3) 0%, transparent 40%),
+        linear-gradient(180deg, #0c1828 0%, #101828 35%, #0a1a14 70%, #0d1510 100%);
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 0 80px rgba(0,0,0,0.4);
+    }
+    #treeSnow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      overflow: hidden;
+    }
+    .tree-floor {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 64px;
+      background:
+        radial-gradient(ellipse 40% 60% at 15% 40%, #fff 0%, transparent 55%),
+        radial-gradient(ellipse 35% 50% at 45% 55%, #f0f9ff 0%, transparent 50%),
+        radial-gradient(ellipse 45% 55% at 75% 35%, #fff 0%, transparent 55%),
+        radial-gradient(ellipse 30% 45% at 90% 60%, #e2e8f0 0%, transparent 50%),
+        linear-gradient(180deg, #e8f4fc 0%, #dbeafe 35%, #bfdbfe 70%, #93c5fd 100%);
+      border-top: none;
+      clip-path: polygon(
+        0% 35%, 4% 28%, 9% 38%, 14% 25%, 20% 32%, 26% 22%, 32% 30%,
+        38% 20%, 44% 28%, 50% 18%, 56% 26%, 62% 20%, 68% 30%, 74% 24%,
+        80% 32%, 86% 22%, 92% 30%, 96% 26%, 100% 34%,
+        100% 100%, 0% 100%
+      );
+      box-shadow: inset 0 8px 16px rgba(255,255,255,0.5);
+    }
+    .tree-floor::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 50%, rgba(255,255,255,0.8) 0 3px, transparent 4px),
+        radial-gradient(circle at 55% 40%, rgba(255,255,255,0.7) 0 2px, transparent 3px),
+        radial-gradient(circle at 80% 55%, rgba(255,255,255,0.75) 0 2.5px, transparent 3.5px);
+      opacity: 0.7;
+      pointer-events: none;
+    }
+    .tree-floor::after {
+      content: '';
+      position: absolute;
+      left: 50%; bottom: 4px;
+      transform: translateX(-50%);
+      width: 140px; height: 22px;
+      background: radial-gradient(ellipse, rgba(100,140,180,0.25) 0%, transparent 70%);
+      opacity: 0.8;
+    }
+    .tree-svg {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      width: 340px;
+      height: 420px;
+      filter: drop-shadow(0 10px 24px rgba(0,0,0,0.55));
+    }
+    .tree-empty {
+      position: absolute;
+      left: 50%; top: 45%;
+      transform: translate(-50%,-50%);
+      color: #556;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.6;
+    }
+    #treeDecor {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      width: 340px;
+      height: 420px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 6;
+    }
+    .ornament {
+      position: absolute;
+      border-radius: 50%;
+      box-shadow: 0 0 8px currentColor, inset -2px -2px 4px rgba(0,0,0,0.25);
+      z-index: 5;
+    }
+    .ornament.star {
+      width: auto !important;
+      height: auto !important;
+      background: none !important;
+      font-size: 36px;
+      line-height: 1;
+      box-shadow: none !important;
+      filter: drop-shadow(0 0 12px gold) drop-shadow(0 0 4px #fff);
+      z-index: 10;
+    }
+    .ornament.big {
+      width: 18px;
+      height: 18px;
+    }
+    .ornament.med {
+      width: 14px;
+      height: 14px;
+    }
+    .ornament.small {
+      width: 10px;
+      height: 10px;
+    }
+    .ornament.light {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      animation: lightBlink 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes lightBlink {
+      from { opacity: 0.45; filter: brightness(0.8); }
+      to { opacity: 1; filter: brightness(1.4); }
+    }
+    .tinsel {
+      position: absolute;
+      height: 5px;
+      border-radius: 3px;
+      opacity: 0.9;
+      z-index: 3;
+      box-shadow: 0 0 6px rgba(255,215,0,0.35);
+    }
+    .snow-flake {
+      position: absolute;
+      color: rgba(255,255,255,0.85);
+      font-size: 10px;
+      z-index: 7;
+      text-shadow: 0 0 4px #fff;
+      animation: snowFall 3s linear infinite;
+    }
+    @keyframes snowFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 0.9; }
+      100% { transform: translateY(40px) rotate(120deg); opacity: 0; }
+    }
+    .shop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-bottom: 4px;
+      padding-right: 4px;
+    }
+    .shop-item {
+      background: rgba(20,15,40,0.95);
+      border: 1px solid #2a2440;
+      border-radius: 12px;
+      padding: 10px 11px;
+      text-align: left;
+      cursor: none;
+      transition: all 0.15s;
+    }
+    .shop-item:hover:not(.owned):not(.locked) {
+      border-color: #ffd700;
+      background: rgba(40,30,20,0.95);
+      transform: translateY(-1px);
+    }
+    .shop-item.owned {
+      border-color: #22c55e;
+      opacity: 0.75;
+    }
+    .shop-item.locked { opacity: 0.4; }
+    .shop-item .name { font-weight: 700; font-size: 0.85rem; margin-bottom: 2px; }
+    .shop-item .price { font-size: 0.78rem; color: #ffd700; }
+    .shop-item .desc { font-size: 0.7rem; color: #777; margin-top: 2px; }
+    .shop-item.owned .price { color: #22c55e; }
+
+    .shop-item .toggles {
+      display: flex; gap: 6px; margin-top: 6px; align-items: center;
+    }
+    .shop-item .toggle-btn {
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid #3a3355;
+      background: #15102a;
+      color: #aaa;
+      cursor: none;
+    }
+    .shop-item .toggle-btn.on {
+      border-color: #22c55e;
+      color: #4ade80;
+      background: rgba(34,197,94,0.15);
+    }
+    .shop-item .toggle-btn.off {
+      border-color: #666;
+      color: #777;
+    }
+    .reset-progress-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid #7f1d1d;
+      background: rgba(127,29,29,0.35);
+      color: #fca5a5;
+      font-weight: 700;
+      cursor: none;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+    .reset-progress-btn:hover {
+      background: rgba(185,28,28,0.5);
+      border-color: #ef4444;
+      color: #fff;
+    }
+    @media (max-width: 600px) {
+      .tree-stage { height: 360px; }
+      .tree-svg, #treeDecor { width: 240px; height: 300px; }
+      .shop-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* Scrollbars */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #ffd70055 #120e24;
+    }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track {
+      background: #120e24;
+      border-radius: 8px;
+    }
+    *::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #ffd700, #f5a623);
+      border-radius: 8px;
+      border: 2px solid #120e24;
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #ffe44d, #ffb020);
+    }
+
+    .bg-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      justify-content: center;
+    }
+    .bg-swatch {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      border: 2px solid #3a3355;
+      cursor: none;
+      transition: all 0.15s;
+      box-shadow: inset 0 0 12px rgba(0,0,0,0.4);
+    }
+    .bg-swatch:hover { transform: scale(1.08); }
+    .bg-swatch.active {
+      border-color: #ffd700;
+      box-shadow: 0 0 12px rgba(255,215,0,0.5), inset 0 0 12px rgba(0,0,0,0.4);
+    }
+
+    .tree-gifts {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      z-index: 8;
+      pointer-events: none;
+    }
+    .gift-box {
+      width: 28px; height: 24px;
+      border-radius: 3px;
+      position: relative;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+    }
+    .gift-box::before {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; top: 40%;
+      height: 5px;
+      background: rgba(255,255,255,0.35);
+    }
+    .gift-box::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; left: 42%;
+      width: 5px;
+      background: rgba(255,255,255,0.35);
+    }
+    .gift-box .bow {
+      position: absolute;
+      top: -8px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      line-height: 1;
+    }
+
+
+
+    .snowman {
+      position: absolute;
+      right: 6%;
+      bottom: 36px;
+      z-index: 7;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));
+      width: 70px;
+    }
+    .snowman .sm-ball {
+      background: radial-gradient(circle at 35% 30%, #fff, #dbeafe);
+      border-radius: 50%;
+      margin: 0 auto;
+      position: relative;
+      box-shadow: inset -4px -4px 10px rgba(0,0,0,0.12);
+    }
+    .snowman .sm-bottom { width: 56px; height: 50px; }
+    .snowman .sm-mid { width: 42px; height: 38px; margin-top: -10px; }
+    .snowman .sm-head { width: 30px; height: 30px; margin-top: -8px; }
+    .snowman .sm-eye {
+      position: absolute; width: 4px; height: 4px; background: #222; border-radius: 50%;
+      top: 11px;
+    }
+    .snowman .sm-nose {
+      position: absolute; left: 50%; top: 14px;
+      width: 0; height: 0;
+      border-left: 12px solid #f97316;
+      border-top: 3.5px solid transparent;
+      border-bottom: 3.5px solid transparent;
+      transform: translateX(-2px);
+    }
+    .snowman .sm-mouth {
+      position: absolute; left: 50%; top: 20px;
+      transform: translateX(-50%);
+      width: 12px; height: 6px;
+      border-bottom: 2px solid #333;
+      border-radius: 0 0 8px 8px;
+    }
+    .snowman .sm-hat {
+      position: absolute; left: 50%; top: -16px;
+      transform: translateX(-50%);
+      width: 24px; height: 18px;
+      background: #1e1e2e;
+      border-radius: 2px 2px 0 0;
+      z-index: 3;
+    }
+    .snowman .sm-hat::before {
+      content: '';
+      position: absolute; left: -7px; bottom: -4px;
+      width: 38px; height: 6px;
+      background: #1e1e2e;
+      border-radius: 2px;
+    }
+    .snowman .sm-hat-band {
+      position: absolute; left: 0; right: 0; bottom: 4px;
+      height: 4px; background: #e11d48;
+    }
+    .snowman .sm-scarf {
+      position: absolute; left: 50%; top: 26px;
+      transform: translateX(-50%);
+      width: 40px; height: 9px;
+      background: #e11d48;
+      border-radius: 2px;
+      z-index: 2;
+    }
+    .snowman .sm-scarf-end {
+      position: absolute; left: 4px; top: 8px;
+      width: 10px; height: 18px;
+      background: #e11d48;
+      border-radius: 0 0 3px 3px;
+      transform: rotate(8deg);
+    }
+    .snowman .sm-arm {
+      position: absolute;
+      width: 32px; height: 3px;
+      background: linear-gradient(90deg, #6b4423, #4a2e14);
+      top: 40%;
+      z-index: 1;
+      border-radius: 2px;
+    }
+    .snowman .sm-arm.left {
+      left: -26px;
+      transform: rotate(-32deg);
+      transform-origin: right center;
+    }
+    .snowman .sm-arm.right {
+      right: -26px;
+      transform: rotate(28deg);
+      transform-origin: left center;
+    }
+    .snowman .sm-arm.left::before,
+    .snowman .sm-arm.right::before {
+      content: '';
+      position: absolute;
+      width: 12px; height: 2.5px;
+      background: #5c3a1e;
+      top: -5px;
+      border-radius: 1px;
+    }
+    .snowman .sm-arm.left::after,
+    .snowman .sm-arm.right::after {
+      content: '';
+      position: absolute;
+      width: 11px; height: 2.5px;
+      background: #5c3a1e;
+      top: 4px;
+      border-radius: 1px;
+    }
+    .snowman .sm-arm.left::before { left: 1px; transform: rotate(-28deg); }
+    .snowman .sm-arm.left::after { left: 2px; transform: rotate(22deg); }
+    .snowman .sm-arm.right::before { right: 1px; transform: rotate(28deg); }
+    .snowman .sm-arm.right::after { right: 2px; transform: rotate(-22deg); }
+    .snowman .sm-broom {
+      position: absolute;
+      left: -14px;
+      top: 22%;
+      width: 4px;
+      height: 56px;
+      background: linear-gradient(180deg, #a8843a, #6b4423);
+      border-radius: 2px;
+      transform: rotate(-12deg);
+      z-index: 0;
+      transform-origin: top center;
+    }
+    .snowman .sm-broom::after {
+      content: '';
+      position: absolute;
+      bottom: -2px; left: -8px;
+      width: 20px; height: 24px;
+      background: repeating-linear-gradient(90deg, #d4b46a 0 3px, #a8843a 3px 5px);
+      border-radius: 2px 2px 10px 10px;
+      clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%);
+      transform: scaleX(-1);
+    }
+    .snowman .sm-buttons {
+      position: absolute; left: 50%;
+      transform: translateX(-50%);
+      width: 6px; height: 6px;
+      background: #222;
+      border-radius: 50%;
+    }
+
+
+    .hammer-panel {
+      width: 100%; max-width: 980px;
+      margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; gap: 8px;
+      align-items: center; justify-content: center;
+      position: relative; z-index: 2;
+    }
+    .hammer-btn {
+      padding: 8px 16px; border-radius: 12px;
+      border: 1px solid #666; background: #1a152e;
+      color: #ccc; font-size: 0.85rem; font-weight: 700;
+      cursor: none; transition: all 0.15s;
+    }
+    .hammer-btn:hover { border-color: #ffd700; color: #ffd700; }
+    .hammer-btn.owned {
+      border-color: #a78bfa; color: #c4b5fd;
+      background: rgba(88,40,160,0.35);
+    }
+    .hammer-btn.active {
+      border-color: #c084fc;
+      box-shadow: 0 0 14px rgba(168,85,247,0.45);
+      background: linear-gradient(135deg, #7c3aed, #5b21b6);
+      color: #fff;
+    }
+    .hammer-btn:disabled { opacity: 0.4; }
+    .roach-card.hammer-target {
+      border-color: #a78bfa !important;
+      box-shadow: 0 0 20px rgba(168,85,247,0.4);
+    }
+    .roach-card.hammer-target::before {
+      content: '🔨 замедлен';
+      position: absolute;
+      top: -10px; left: 10px;
+      background: #7c3aed;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 8px;
+      z-index: 6;
+    }
+    .track.hammer-lane {
+      box-shadow: inset 0 0 24px rgba(124,58,237,0.25);
+    }
+
+
+    .roach-card .remove-roach {
+      position: absolute;
+      top: 6px; right: 6px;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 1px solid #666;
+      background: #2a1520;
+      color: #f87171;
+      font-size: 12px;
+      line-height: 20px;
+      text-align: center;
+      cursor: none;
+      padding: 0;
+      z-index: 8;
+    }
+    .roach-card .remove-roach:hover {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fff;
+    }
+    .roach-card.lightning-target {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 20px rgba(56,189,248,0.45);
+    }
+    .roach-card.lightning-target::before {
+      content: '⚡ ускорен';
+      position: absolute;
+      top: -10px; left: 10px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 8px;
+      z-index: 6;
+    }
+    .track.lightning-lane {
+      box-shadow: inset 0 0 24px rgba(56,189,248,0.22);
+    }
+    .buff-btn {
+      padding: 8px 14px; border-radius: 12px;
+      border: 1px solid #666; background: #1a152e;
+      color: #ccc; font-size: 0.82rem; font-weight: 700;
+      cursor: none; transition: all 0.15s;
+    }
+    .buff-btn:hover { filter: brightness(1.15); }
+    .buff-btn.hammer-owned { border-color: #a78bfa; color: #c4b5fd; }
+    .buff-btn.bolt-owned { border-color: #38bdf8; color: #7dd3fc; }
+    .buff-btn.active-hammer {
+      background: linear-gradient(135deg, #7c3aed, #5b21b6);
+      border-color: #c084fc; color: #fff;
+      box-shadow: 0 0 14px rgba(168,85,247,0.45);
+    }
+    .buff-btn.active-bolt {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border-color: #38bdf8; color: #fff;
+      box-shadow: 0 0 14px rgba(56,189,248,0.45);
+    }
+    .buff-btn:disabled { opacity: 0.4; }
+
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <div class="cursor" id="cursor"></div>
+  <div class="cursor-dot" id="cursorDot"></div>
+
+  <div class="balance-bar">💰 <span id="balance">1000</span> ₽
+    <button type="button" id="muteBtn" title="Звук" style="margin-left:10px;background:none;border:1px solid #666;color:#ccc;border-radius:8px;padding:2px 8px;font-size:0.85rem;cursor:none;">🔊</button>
+  </div>
+  <div class="flash gold" id="flashGold"></div>
+  <div class="flash white" id="flashWhite"></div>
+
+  <h1>ТАРАКАНЬЕ КАЗИНО</h1>
+
+  <div class="setup" id="setup"></div>
+
+  <div class="bet-panel">
+    <label>Ставка:</label>
+    <div class="bet-amount"><input type="number" id="betAmount" value="50" min="10" max="10000" step="0.01"></div>
+    <button class="chip" data-val="25">25</button>
+    <button class="chip" data-val="50">50</button>
+    <button class="chip" data-val="100">100</button>
+    <button class="chip" data-val="250">250</button>
+    <button class="chip" data-val="500">500</button>
+    <button class="chip" data-val="all">Всё-ин</button>
+  </div>
+
+  <div class="hammer-panel" id="buffPanel">
+    <button type="button" class="buff-btn" id="buyHammerBtn">🔨 Молоточек — 777 ₽</button>
+    <button type="button" class="buff-btn" id="buyBoltBtn">⚡ Молния — 777 ₽</button>
+    <button type="button" class="buff-btn hammer-owned" id="useHammerBtn" style="display:none">🔨 Замедлить</button>
+    <button type="button" class="buff-btn bolt-owned" id="useBoltBtn" style="display:none">⚡ Ускорить</button>
+    <span id="buffHint" style="color:#888;font-size:0.8rem;"></span>
+  </div>
+
+  <div class="track-container" id="trackContainer">
+    <div class="speed-lines" id="speedLines"></div>
+    <div id="tracks"></div>
+    <div class="finish-line" id="finishLine"></div>
+    <div class="finish-label">Финиш</div>
+  </div>
+
+  <div class="controls">
+    <button class="main" id="startBtn">🏁 СТАРТ</button>
+    <button class="main" id="resetBtn">Сброс</button>
+    <button class="main" id="crankBtn">⚙️ Деньги</button>
+    <button class="main" id="treeBtn">🎄 Ёлка</button>
+  </div>
+
+  <div class="result" id="result">Добавь тараканов и поставь на кого-то</div>
+
+  
+  <!-- Комната с ёлкой -->
+  <div class="modal-overlay tree-modal" id="treeModal">
+    <div class="modal">
+      <button class="modal-close" id="closeTree">×</button>
+      <h2>🎄 Новогодняя комната</h2>
+      <p class="hint" id="treeHint">Купи ёлку, потом украшения</p>
+      <div class="bg-picker" id="bgPicker"></div>
+
+      <div class="tree-stage" id="treeStage">
+        <div id="treeSnow"></div>
+        <div class="tree-floor"></div>
+        <div class="tree-empty" id="treeEmpty">Ёлки пока нет.<br>Купи её в магазине ↓</div>
+        <svg class="tree-svg" id="treeSvg" viewBox="0 0 140 180" style="display:none">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3ecf5e"/><stop offset="100%" stop-color="#1a8a35"/>
+            </linearGradient>
+            <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#36c455"/><stop offset="100%" stop-color="#167a30"/>
+            </linearGradient>
+            <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2eb34c"/><stop offset="100%" stop-color="#126b28"/>
+            </linearGradient>
+            <linearGradient id="g4" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#28a044"/><stop offset="100%" stop-color="#0f5c22"/>
+            </linearGradient>
+            <linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#4a2e14"/><stop offset="50%" stop-color="#7a5230"/><stop offset="100%" stop-color="#3d2410"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="70" cy="172" rx="36" ry="7" fill="rgba(0,0,0,0.35)"/>
+          <rect x="61" y="148" width="18" height="28" rx="3" fill="url(#trunk)"/>
+          <!-- пышные ярусы -->
+          <polygon points="70,95 8,150 132,150" fill="url(#g4)"/>
+          <polygon points="70,95 18,148 122,148" fill="url(#g4)" opacity="0.5"/>
+          <polygon points="70,68 16,118 124,118" fill="url(#g3)"/>
+          <polygon points="70,68 28,115 112,115" fill="url(#g3)" opacity="0.45"/>
+          <polygon points="70,42 24,88 116,88" fill="url(#g2)"/>
+          <polygon points="70,42 34,85 106,85" fill="url(#g2)" opacity="0.45"/>
+          <polygon points="70,18 36,58 104,58" fill="url(#g1)"/>
+          <polygon points="70,18 44,55 96,55" fill="url(#g1)" opacity="0.4"/>
+          <polygon points="70,8 52,32 88,32" fill="#4ade80" opacity="0.55"/>
+          <!-- боковые «лапы» -->
+          <polygon points="18,148 2,155 22,140" fill="#126b28"/>
+          <polygon points="122,148 138,155 118,140" fill="#126b28"/>
+          <polygon points="24,115 8,122 28,108" fill="#167a30"/>
+          <polygon points="116,115 132,122 112,108" fill="#167a30"/>
+        </svg>
+        <div id="treeDecor"></div>
+        <div class="tree-gifts" id="treeGifts"></div>
+                <div class="snowman" id="treeSnowman" style="display:none">
+          <div class="sm-broom" id="smBroom" style="display:none"></div>
+          <div class="sm-ball sm-head" id="smHead">
+            <div class="sm-hat" id="smHat" style="display:none"><div class="sm-hat-band"></div></div>
+            <div class="sm-eye" style="left:7px"></div>
+            <div class="sm-eye" style="right:7px"></div>
+            <div class="sm-nose" id="smNose" style="display:none"></div>
+            <div class="sm-mouth" id="smMouth"></div>
+            <div class="sm-scarf" id="smScarf" style="display:none">
+              <div class="sm-scarf-end"></div>
+            </div>
+          </div>
+          <div class="sm-ball sm-mid" id="smMid">
+            <div class="sm-arm left" id="smArmL" style="display:none"></div>
+            <div class="sm-arm right" id="smArmR" style="display:none"></div>
+            <div class="sm-buttons" style="top:12px" id="smBtn1"></div>
+            <div class="sm-buttons" style="top:22px" id="smBtn2"></div>
+          </div>
+          <div class="sm-ball sm-bottom" id="smBottom"></div>
+        </div>
+</div>
+
+      <div class="shop-grid" id="treeShop"></div>
+      <button class="reset-progress-btn" id="resetAllProgress" type="button">🗑 Полный сброс прогресса</button>
+    </div>
+  </div>
+
+  <!-- Модалка машинки -->
+  <div class="modal-overlay" id="crankModal">
+    <div class="modal">
+      <button class="modal-close" id="closeCrank">×</button>
+      <h2>💰 Генератор денег</h2>
+      <p class="hint">Крути ручку — зарабатывай</p>
+
+      <div class="machine" id="machine">
+        <div class="machine-body"></div>
+        <div class="crank-arm" id="crankArm">
+          <div class="crank-arm-inner"></div>
+          <div class="crank-handle" id="crankHandle"></div>
+        </div>
+        <div class="machine-hub"></div>
+      </div>
+
+      <div class="machine-earned" id="machineEarned">+0 ₽</div>
+      <div class="machine-session" id="machineSession">За сессию: 0 ₽</div>
+      <div class="machine-rpm" id="machineRpm">Скорость: 0 об/мин</div>
+      <button class="collect-btn" id="collectBtn" disabled>Забрать деньги</button>
+    </div>
+  </div>
+
+  <script>
+    // ===== Canvas confetti =====
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let fxW, fxH;
+    const confettiParticles = [];
+    const fireworkParticles = [];
+
+    function resizeFx() {
+      fxW = fxCanvas.width = window.innerWidth;
+      fxH = fxCanvas.height = window.innerHeight;
+    }
+    resizeFx();
+    window.addEventListener('resize', () => { resizeFx(); resizeBg(); });
+
+    function spawnConfetti(count) {
+      const colors = ['#ffd700','#ff6b6b','#4ade80','#60a5fa','#f472b6','#ffffff','#a78bfa','#fb923c','#22d3ee','#facc15'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: Math.random() * fxW, y: -20 - Math.random() * 60,
+          vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4,
+          size: 4 + Math.random() * 8,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2, rotSpeed: (Math.random() - 0.5) * 0.2,
+          life: 1, decay: 0.004 + Math.random() * 0.006, shape: Math.random() > 0.4 ? 0 : 1
+        });
+      }
+    }
+
+    function spawnFirework(x, y, count) {
+      const colors = ['#ffd700','#ff4500','#00ff88','#00bfff','#ff69b4','#fff','#a855f7'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+        const speed = 3 + Math.random() * 7;
+        fireworkParticles.push({
+          x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
+          size: 2+Math.random()*4, color: colors[Math.floor(Math.random()*colors.length)],
+          life: 1, decay: 0.012 + Math.random()*0.015
+        });
+      }
+    }
+
+    function fxLoop() {
+      fxCtx.clearRect(0, 0, fxW, fxH);
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const p = confettiParticles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.rot += p.rotSpeed; p.life -= p.decay;
+        if (p.life <= 0 || p.y > fxH + 20) { confettiParticles.splice(i, 1); continue; }
+        fxCtx.save();
+        fxCtx.translate(p.x, p.y); fxCtx.rotate(p.rot);
+        fxCtx.globalAlpha = Math.min(1, p.life * 1.5);
+        fxCtx.fillStyle = p.color;
+        if (p.shape === 0) fxCtx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.4);
+        else { fxCtx.beginPath(); fxCtx.arc(0,0,p.size/2,0,Math.PI*2); fxCtx.fill(); }
+        fxCtx.restore();
+      }
+      for (let i = fireworkParticles.length - 1; i >= 0; i--) {
+        const p = fireworkParticles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.vx *= 0.98; p.life -= p.decay;
+        if (p.life <= 0) { fireworkParticles.splice(i, 1); continue; }
+        fxCtx.beginPath(); fxCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2);
+        fxCtx.fillStyle = p.color; fxCtx.globalAlpha = p.life; fxCtx.fill(); fxCtx.globalAlpha = 1;
+      }
+      requestAnimationFrame(fxLoop);
+    }
+    fxLoop();
+
+    // ===== Background =====
+    const bgCanvas = document.getElementById('bgCanvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    let bgW, bgH, mouse = { x: 0, y: 0 };
+    const shapes = [], bgParticles = [];
+
+    function resizeBg() {
+      bgW = bgCanvas.width = window.innerWidth;
+      bgH = bgCanvas.height = window.innerHeight;
+    }
+    resizeBg();
+
+    class Shape {
+      constructor() { this.reset(true); }
+      reset(init) {
+        this.x = Math.random()*bgW; this.y = init ? Math.random()*bgH : -30;
+        this.size = 8+Math.random()*24; this.speed = 0.12+Math.random()*0.4;
+        this.rot = Math.random()*Math.PI*2; this.rotSpeed = (Math.random()-0.5)*0.015;
+        this.type = Math.floor(Math.random()*4); this.hue = 30+Math.random()*40;
+        this.alpha = 0.06+Math.random()*0.1; this.pulse = Math.random()*Math.PI*2;
+      }
+      update() {
+        this.y += this.speed; this.rot += this.rotSpeed; this.pulse += 0.025;
+        const dx = mouse.x-this.x, dy = mouse.y-this.y, dist = Math.sqrt(dx*dx+dy*dy);
+        if (dist < 160) { this.x -= dx*0.007; this.y -= dy*0.007; this.alpha = Math.min(0.28, this.alpha+0.008); }
+        else this.alpha = Math.max(0.05, this.alpha-0.002);
+        if (this.y > bgH+40) this.reset(false);
+      }
+      draw() {
+        bgCtx.save(); bgCtx.translate(this.x, this.y); bgCtx.rotate(this.rot);
+        const s = this.size*(1+Math.sin(this.pulse)*0.1);
+        bgCtx.globalAlpha = this.alpha;
+        bgCtx.strokeStyle = `hsla(${this.hue},90%,55%,1)`;
+        bgCtx.fillStyle = `hsla(${this.hue},80%,45%,0.12)`;
+        bgCtx.lineWidth = 1.2; bgCtx.beginPath();
+        if (this.type===0) bgCtx.arc(0,0,s/2,0,Math.PI*2);
+        else if (this.type===1) bgCtx.rect(-s/2,-s/2,s,s);
+        else if (this.type===2) { bgCtx.moveTo(0,-s/2); bgCtx.lineTo(s/2,s/2); bgCtx.lineTo(-s/2,s/2); bgCtx.closePath(); }
+        else { bgCtx.moveTo(0,-s/2); bgCtx.lineTo(s/2,0); bgCtx.lineTo(0,s/2); bgCtx.lineTo(-s/2,0); bgCtx.closePath(); }
+        bgCtx.fill(); bgCtx.stroke(); bgCtx.restore();
+      }
+    }
+    for (let i=0;i<35;i++) shapes.push(new Shape());
+
+    class BgParticle {
+      constructor() {
+        this.x=Math.random()*bgW; this.y=Math.random()*bgH;
+        this.size=1+Math.random()*2; this.vx=(Math.random()-0.5)*0.25; this.vy=(Math.random()-0.5)*0.25;
+        this.alpha=0.12+Math.random()*0.2;
+      }
+      update() {
+        this.x+=this.vx; this.y+=this.vy;
+        if(this.x<0||this.x>bgW) this.vx*=-1;
+        if(this.y<0||this.y>bgH) this.vy*=-1;
+        const dx=mouse.x-this.x, dy=mouse.y-this.y, d=Math.sqrt(dx*dx+dy*dy);
+        if(d<100){this.x-=dx*0.012; this.y-=dy*0.012;}
+      }
+      draw() {
+        bgCtx.beginPath(); bgCtx.arc(this.x,this.y,this.size,0,Math.PI*2);
+        bgCtx.fillStyle=`rgba(255,200,80,${this.alpha})`; bgCtx.fill();
+      }
+    }
+    for (let i=0;i<50;i++) bgParticles.push(new BgParticle());
+
+    function bgLoop() {
+      bgCtx.clearRect(0,0,bgW,bgH);
+      for(let i=0;i<bgParticles.length;i++){
+        for(let j=i+1;j<bgParticles.length;j++){
+          const a=bgParticles[i],b=bgParticles[j];
+          const dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);
+          if(d<80){bgCtx.beginPath();bgCtx.moveTo(a.x,a.y);bgCtx.lineTo(b.x,b.y);
+            bgCtx.strokeStyle=`rgba(255,180,50,${0.06*(1-d/80)})`;bgCtx.lineWidth=1;bgCtx.stroke();}
+        }
+      }
+      bgParticles.forEach(p=>{p.update();p.draw();});
+      shapes.forEach(s=>{s.update();s.draw();});
+      requestAnimationFrame(bgLoop);
+    }
+    bgLoop();
+
+    // ===== Cursor =====
+    const cursor = document.getElementById('cursor');
+    const cursorDot = document.getElementById('cursorDot');
+    let trailCooldown = 0;
+
+    document.addEventListener('mousemove', e => {
+      mouse.x = e.clientX; mouse.y = e.clientY;
+      cursor.style.left = mouse.x+'px'; cursor.style.top = mouse.y+'px';
+      cursorDot.style.left = mouse.x+'px'; cursorDot.style.top = mouse.y+'px';
+      if (performance.now()-trailCooldown > 20) {
+        trailCooldown = performance.now();
+        const t = document.createElement('div');
+        t.className = 'cursor-trail';
+        t.style.left = mouse.x+'px'; t.style.top = mouse.y+'px';
+        const size = 11+Math.random()*12;
+        t.style.width = size+'px'; t.style.height = size+'px';
+        const hue = 35+Math.random()*25;
+        t.style.background = `hsla(${hue},100%,55%,0.65)`;
+        t.style.boxShadow = `0 0 ${size}px hsla(${hue},100%,50%,0.5)`;
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 650);
+      }
+    });
+    document.addEventListener('mousedown', () => cursor.classList.add('clicked'));
+    document.addEventListener('mouseup', () => cursor.classList.remove('clicked'));
+
+
+    // ===== ЗВУКИ (Web Audio API) =====
+    let audioCtx = null;
+    let muted = false;
+    try { muted = localStorage.getItem('roachMuted') === '1'; } catch(e) {}
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function updateMuteBtn() {
+      const b = document.getElementById('muteBtn');
+      if (b) b.textContent = muted ? '🔇' : '🔊';
+    }
+    updateMuteBtn();
+
+    document.getElementById('muteBtn')?.addEventListener('click', e => {
+      e.stopPropagation();
+      muted = !muted;
+      try { localStorage.setItem('roachMuted', muted ? '1' : '0'); } catch(err) {}
+      updateMuteBtn();
+      if (!muted) { ensureAudio(); sfxClick(); }
+    });
+
+    function tone(freq, dur, type, vol, when) {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const t0 = (when != null ? when : ctx.currentTime);
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+
+    function noiseBurst(dur, vol) {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const n = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = vol || 0.08;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass'; f.frequency.value = 800;
+      src.connect(f); f.connect(g); g.connect(ctx.destination);
+      src.start();
+    }
+
+    function sfxClick() {
+      tone(800, 0.05, 'square', 0.04);
+      tone(1200, 0.04, 'square', 0.03, ensureAudio().currentTime + 0.03);
+    }
+    function sfxBet() {
+      tone(440, 0.08, 'triangle', 0.08);
+      tone(660, 0.1, 'triangle', 0.06, ensureAudio().currentTime + 0.07);
+    }
+    function sfxStart() {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const t = ctx.currentTime;
+      [523, 659, 784].forEach((f, i) => tone(f, 0.15, 'square', 0.09, t + i * 0.1));
+      noiseBurst(0.2, 0.06);
+    }
+    function sfxWin() {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const t = ctx.currentTime;
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.1, t + i * 0.12));
+      setTimeout(() => noiseBurst(0.25, 0.07), 200);
+    }
+    function sfxLose() {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const t = ctx.currentTime;
+      tone(400, 0.2, 'sawtooth', 0.07, t);
+      tone(300, 0.25, 'sawtooth', 0.06, t + 0.15);
+      tone(200, 0.35, 'sawtooth', 0.05, t + 0.3);
+    }
+    function sfxFinish() {
+      tone(880, 0.08, 'square', 0.08);
+      noiseBurst(0.15, 0.1);
+    }
+    function sfxBuy() {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const t = ctx.currentTime;
+      tone(600, 0.08, 'sine', 0.08, t);
+      tone(900, 0.12, 'sine', 0.07, t + 0.08);
+    }
+    function sfxCrank(speed) {
+      if (muted) return;
+      const f = 180 + Math.min(400, speed * 2);
+      tone(f, 0.04, 'sawtooth', 0.025);
+    }
+    function sfxCollect() {
+      if (muted) return;
+      const ctx = ensureAudio();
+      const t = ctx.currentTime;
+      [523, 659, 784, 988].forEach((f, i) => tone(f, 0.1, 'triangle', 0.08, t + i * 0.07));
+    }
+    function sfxRoachRun() {
+      // лёгкий шум ног — вызывается редко
+      noiseBurst(0.03, 0.02);
+    }
+
+    // unlock audio on first interaction
+    ['pointerdown', 'keydown'].forEach(ev => {
+      window.addEventListener(ev, () => { try { ensureAudio(); } catch(e) {} }, { once: true });
+    });
+
+
+    // ===== Game =====
+    const COLORS=6, MAX_ROACHES=6, START=16, FINISH_P=0.83;
+    const DEFAULT_NAMES=['Вася','Петя','Жора','Колян','Боря','Миша'];
+    let balance=1000, currentBet=null, racing=false, animId=null, roaches=[];
+
+    const $ = id => document.getElementById(id);
+    const setupEl=$('setup'), tracksEl=$('tracks');
+    const balanceEl=$('balance'), resultEl=$('result');
+    const startBtn=$('startBtn'), trackContainer=$('trackContainer');
+    const finishLine=$('finishLine'), speedLines=$('speedLines');
+
+    function fmtMoney(n) {
+      return (Math.round(n * 100) / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function updateBalance() { balanceEl.textContent = fmtMoney(balance); }
+
+    function clickParticles(e, color='#ffd700') {
+      try { sfxClick(); } catch(err) {}
+
+      const x=e.clientX||mouse.x, y=e.clientY||mouse.y;
+      for(let i=0;i<18;i++){
+        const p=document.createElement('div');
+        p.style.cssText=`position:fixed;left:${x}px;top:${y}px;width:${4+Math.random()*8}px;height:${4+Math.random()*8}px;background:${color};border-radius:50%;pointer-events:none;z-index:999;box-shadow:0 0 8px ${color}`;
+        document.body.appendChild(p);
+        const angle=Math.random()*Math.PI*2, dist=35+Math.random()*70, dur=400+Math.random()*300;
+        p.animate([
+          {transform:'translate(-50%,-50%) scale(1)',opacity:1},
+          {transform:`translate(calc(-50% + ${Math.cos(angle)*dist}px), calc(-50% + ${Math.sin(angle)*dist}px)) scale(0)`,opacity:0}
+        ],{duration:dur,easing:'ease-out',fill:'forwards'});
+        setTimeout(()=>p.remove(),dur+20);
+      }
+      for(let i=0;i<2;i++){
+        setTimeout(()=>{
+          const ring=document.createElement('div');
+          ring.className='click-trail';
+          ring.style.left=x+'px'; ring.style.top=y+'px';
+          ring.style.borderColor=color;
+          document.body.appendChild(ring);
+          setTimeout(()=>ring.remove(),850);
+        },i*70);
+      }
+    }
+
+    function addRoach(name) {
+      if(roaches.length>=MAX_ROACHES) return;
+      const idx=roaches.length, color=idx%COLORS;
+      const nm=name||DEFAULT_NAMES[idx]||`Таракан ${idx+1}`;
+      const card=document.createElement('div');
+      card.className='roach-card';
+      card.innerHTML=`<button type="button" class="remove-roach" title="Убрать">✕</button>
+        <h3><span>Таракан ${idx+1}</span><span class="odds" id="odds${idx}">x1.90</span></h3>
+        <input type="text" value="${nm}" maxlength="12">
+        <button class="bet-btn" type="button">Поставить на него</button>`;
+      setupEl.insertBefore(card, setupEl.querySelector('.add-card'));
+      const input=card.querySelector('input'), betBtn=card.querySelector('.bet-btn');
+      input.addEventListener('input',()=>{ const label=document.getElementById(`label${idx}`); if(label) label.textContent=input.value.trim()||`Таракан ${idx+1}`; });
+      betBtn.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); clickParticles(e,'#ffd700'); placeBet(idx); });
+      card.querySelector('.remove-roach')?.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        clickParticles(e, '#f87171');
+        removeRoach(idx);
+      });
+      card.addEventListener('click', e => {
+        if (e.target.closest('.bet-btn') || e.target.closest('.remove-roach') || e.target.tagName === 'INPUT') return;
+        if (buffMode) {
+          e.preventDefault();
+          tryBuffSelect(idx);
+        }
+      });
+
+
+      const track=document.createElement('div');
+      track.className='track'; track.id=`track${idx}`;
+      track.innerHTML=`<span class="lane-label" id="label${idx}">${nm}</span>
+        <div class="cockroach c${color}">
+          <div class="antenna left"></div><div class="antenna right"></div>
+          <div class="head"><div class="eye l"></div><div class="eye r"></div></div>
+          <div class="body"></div>
+          <div class="leg b1"></div><div class="leg b2"></div>
+          <div class="leg m1"></div><div class="leg m2"></div>
+          <div class="leg f1"></div><div class="leg f2"></div>
+        </div>`;
+      tracksEl.appendChild(track);
+      const roachEl=track.querySelector('.cockroach');
+      roachEl.style.left=START+'px';
+      roaches.push({odds:1.9, el:roachEl, trackEl:track, cardEl:card, input, color});
+      rollOdds(); updateAddButton(); updateBuffUI();
+    }
+
+    function updateAddButton() {
+      let addBtn=setupEl.querySelector('.add-card');
+      if(roaches.length>=MAX_ROACHES){ if(addBtn) addBtn.remove(); return; }
+      if(!addBtn){
+        addBtn=document.createElement('div'); addBtn.className='add-card'; addBtn.innerHTML='+';
+        addBtn.addEventListener('click',e=>{ clickParticles(e,'#4ade80'); addRoach(); });
+        setupEl.appendChild(addBtn);
+      }
+    }
+
+    function placeBet(idx) {
+      try { sfxBet(); } catch(err) {}
+
+      if(racing) return;
+      if (typeof tryHammerSelect === 'function' && tryHammerSelect(idx)) return;
+      currentBet=idx;
+      document.querySelectorAll('.roach-card').forEach((c,i)=>{
+        c.classList.toggle('selected',i===idx);
+        const btn=c.querySelector('.bet-btn'); if(btn) btn.classList.toggle('active',i===idx);
+      });
+      roaches.forEach((r,i)=>{
+        r.trackEl.classList.toggle('selected-lane',i===idx);
+        r.el.classList.toggle('bet-on',i===idx);
+      });
+      const r=roaches[idx];
+      resultEl.textContent=`Ставка на «${r.input.value.trim()||'Таракан'}» • x${r.odds}`;
+      resultEl.className='result';
+    }
+
+    function rollOdds() {
+      const fav=Math.floor(Math.random()*roaches.length);
+      roaches.forEach((r,i)=>{
+        r.odds=i===fav ? +(1.35+Math.random()*0.5).toFixed(2) : +(1.9+Math.random()*1.8).toFixed(2);
+        const el=document.getElementById(`odds${i}`); if(el) el.textContent='x'+r.odds;
+      });
+    }
+
+    function createSpeedLines() {
+      speedLines.innerHTML='';
+      for(let i=0;i<10;i++){
+        const line=document.createElement('div'); line.className='speed-line';
+        line.style.top=(5+Math.random()*90)+'%'; line.style.width=(30+Math.random()*60)+'px';
+        line.style.animationDuration=(0.2+Math.random()*0.25)+'s';
+        line.style.animationDelay=Math.random()*0.3+'s';
+        speedLines.appendChild(line);
+      }
+    }
+
+    function spawnTrail(roach, color) {
+      const t=document.createElement('div'); t.className='trail';
+      t.style.left=(parseFloat(roach.style.left)-6)+'px'; t.style.background=color;
+      roach.parentElement.appendChild(t); setTimeout(()=>t.remove(),220);
+    }
+    function spawnDust(roach) {
+      const d=document.createElement('div'); d.className='dust';
+      d.style.left=(parseFloat(roach.style.left)+4+Math.random()*12)+'px';
+      d.style.top=(50+Math.random()*25)+'%';
+      roach.parentElement.appendChild(d); setTimeout(()=>d.remove(),400);
+    }
+
+    function doFlash(type) {
+      const el=type==='gold'?$('flashGold'):$('flashWhite');
+      el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),100);
+    }
+    function screenShake() {
+      document.body.classList.remove('shake'); void document.body.offsetWidth;
+      document.body.classList.add('shake');
+    }
+
+    function race() {
+      if(racing) return;
+      if(roaches.length<2){ resultEl.textContent='Нужно минимум 2 таракана!'; return; }
+      const amount=Math.round((parseFloat($('betAmount').value)||0)*100)/100;
+      if(currentBet===null){ resultEl.textContent='Сначала поставь на кого-то!'; return; }
+      if(amount<10){ resultEl.textContent='Минимум 10 ₽'; return; }
+      if(amount>balance){ resultEl.textContent='Недостаточно денег 😢'; resultEl.className='result lose'; return; }
+
+      balance=Math.round((balance-amount)*100)/100; updateBalance();
+      racing=true; startBtn.disabled=true;
+      resultEl.textContent='🔥 ПОГНАЛИ!'; resultEl.className='result';
+      try { sfxStart(); } catch(err) {}
+
+      const trackW=trackContainer.offsetWidth, finishX=trackW*FINISH_P;
+      if (hammerTarget !== null) hammerUsedThisRace = true;
+      if (boltTarget !== null) boltUsedThisRace = true;
+      buffMode = null;
+      const states=roaches.map((r,i)=>{
+        r.el.style.left=START+'px'; r.el.classList.add('running'); r.el.classList.remove('leader');
+        let spd=155+Math.random()*140; if(r.odds<1.8) spd*=1.15;
+        if (hammerTarget === i) spd *= 0.82; // лёгкое замедление
+        if (boltTarget === i) spd *= 1.18;   // лёгкое ускорение
+        return {pos:START, speed:spd, burstT:0, nextBurst:0.2+Math.random()*0.4, idx:i};
+      });
+      updateBuffUI();
+      createSpeedLines(); speedLines.classList.add('active');
+
+      let last=null, finished=false, winner=null, trailT=0, dustT=0;
+
+      function frame(ts) {
+        if(!last) last=ts;
+        const dt=(ts-last)/1000; last=ts; trailT+=dt; dustT+=dt;
+        if(!finished){
+          let maxPos=0, leaderIdx=0;
+          states.forEach(s=>{
+            s.burstT+=dt;
+            if(s.burstT>s.nextBurst){ s.speed=120+Math.random()*210; if(roaches[s.idx].odds<1.8) s.speed*=1.12; if(hammerTarget===s.idx) s.speed*=0.82; if(boltTarget===s.idx) s.speed*=1.18; s.nextBurst=0.18+Math.random()*0.4; s.burstT=0; }
+            s.pos+=s.speed*dt; if(s.pos>maxPos){ maxPos=s.pos; leaderIdx=s.idx; }
+          });
+          roaches.forEach((r,i)=>{ r.el.classList.toggle('leader',i===leaderIdx); r.el.style.left=states[i].pos+'px'; });
+          if(trailT>0.05){ states.forEach(s=>{ const col=['rgba(160,120,80,0.45)','rgba(180,80,60,0.45)','rgba(100,140,80,0.45)','rgba(80,100,160,0.45)','rgba(160,80,140,0.45)','rgba(120,140,80,0.45)'][s.idx%6]; spawnTrail(roaches[s.idx].el,col); }); trailT=0; }
+          if(dustT>0.1){ states.forEach(s=>spawnDust(roaches[s.idx].el)); dustT=0; }
+          const done=states.filter(s=>s.pos>=finishX);
+          if(done.length){ finished=true; done.sort((a,b)=>b.pos-a.pos); winner=done[0].idx; states[winner].pos=finishX; roaches[winner].el.style.left=finishX+'px'; }
+        }
+        if(!finished) animId=requestAnimationFrame(frame);
+        else {
+          roaches.forEach(r=>r.el.classList.remove('running','leader'));
+          speedLines.classList.remove('active');
+          finishLine.classList.add('explode'); try { sfxFinish(); } catch(err) {} setTimeout(()=>finishLine.classList.remove('explode'),550);
+          screenShake(); doFlash('white'); setTimeout(()=>doFlash('gold'),70);
+          const rect=trackContainer.getBoundingClientRect();
+          const fx=rect.left+finishX, fy=rect.top+rect.height/2;
+          const shock=document.createElement('div'); shock.className='shockwave';
+          shock.style.left=(finishX-8)+'px'; shock.style.top='30%';
+          trackContainer.appendChild(shock); setTimeout(()=>shock.remove(),600);
+          spawnFirework(fx,fy,45); setTimeout(()=>spawnFirework(fx-50,fy-30,35),100);
+          setTimeout(()=>spawnFirework(fx+40,fy+20,35),200);
+          spawnConfetti(160); setTimeout(()=>spawnConfetti(90),300);
+          document.body.classList.add('win-pulse'); setTimeout(()=>document.body.classList.remove('win-pulse'),1000);
+          const winnerName=roaches[winner].input.value.trim()||`Таракан ${winner+1}`;
+          const winOdds=roaches[winner].odds, won=currentBet===winner;
+          if(won){
+            const prize=Math.round(amount*winOdds*100)/100; balance=Math.round((balance+prize)*100)/100; updateBalance();
+            resultEl.innerHTML=`🏆 «${winnerName}» ПОБЕДИЛ!<br>+${fmtMoney(prize)} ₽`;
+            resultEl.className='result big-win'; try { sfxWin(); } catch(err) {}
+            setTimeout(()=>spawnFirework(window.innerWidth/2,160,50),250); setTimeout(()=>spawnConfetti(100),350);
+          } else {
+            resultEl.innerHTML=`«${winnerName}» пришёл первым<br>−${fmtMoney(amount)} ₽`;
+            resultEl.className='result lose'; try { sfxLose(); } catch(err) {}
+          }
+          setTimeout(()=>{
+            returnToStart(states); rollOdds(); racing=false; startBtn.disabled=false;
+            hammerUsedThisRace = false;
+            boltUsedThisRace = false;
+            hammerTarget = null;
+            boltTarget = null;
+            buffMode = null;
+            updateBuffUI();
+            if(balance<10){ setTimeout(()=>{ resultEl.innerHTML+='<br><br>💸 +150 ₽ на реванш'; balance=150; updateBalance(); },400); }
+          },2000);
+        }
+      }
+      animId=requestAnimationFrame(frame);
+    }
+
+    function returnToStart(states) {
+      const d=750, starts=states.map(s=>s.pos), t0=performance.now();
+      function back(now){ const t=Math.min((now-t0)/d,1), e=1-Math.pow(1-t,3);
+        states.forEach((s,i)=>{ roaches[i].el.style.left=(starts[i]+(START-starts[i])*e)+'px'; });
+        if(t<1) requestAnimationFrame(back); }
+      requestAnimationFrame(back);
+    }
+
+    function resetPositions() {
+      if(racing) return;
+      if(animId) cancelAnimationFrame(animId);
+      roaches.forEach(r=>{ r.el.style.left=START+'px'; r.el.classList.remove('running','leader'); });
+      speedLines.classList.remove('active');
+      resultEl.textContent=currentBet!==null?`Ставка на «${roaches[currentBet].input.value.trim()||'Таракан'}»`:'Поставь на кого-то';
+      resultEl.className='result';
+    }
+
+    document.querySelectorAll('.chip').forEach(btn=>{
+      btn.addEventListener('click',e=>{ clickParticles(e,'#60a5fa');
+        $('betAmount').value=btn.dataset.val==='all'?balance:btn.dataset.val; });
+    });
+    startBtn.addEventListener('click',e=>{ clickParticles(e,'#ff8c00'); race(); });
+    $('resetBtn').addEventListener('click',e=>{ clickParticles(e,'#a78bfa'); resetPositions(); });
+
+    // ===== МАШИНКА С РУЧКОЙ =====
+    const crankModal = $('crankModal');
+    const crankArm = $('crankArm');
+    const crankHandle = $('crankHandle');
+    const machineEarned = $('machineEarned');
+    const machineSession = $('machineSession');
+    const machineRpm = $('machineRpm');
+    const collectBtn = $('collectBtn');
+
+    let crankAngle = 0;
+    let isDragging = false;
+    let lastAngle = 0;
+    let sessionEarned = 0;
+    let pendingEarned = 0;
+    let rotations = 0;
+    let lastRotTime = 0;
+    let rpm = 0;
+    let totalRotation = 0;
+
+    function openCrank() {
+      crankModal.classList.add('open');
+      pendingEarned = 0;
+      sessionEarned = 0;
+      rotations = 0;
+      totalRotation = 0;
+      rpm = 0;
+      machineEarned.textContent = '+0.00 ₽';
+      machineSession.textContent = 'За сессию: 0.00 ₽';
+      machineRpm.textContent = 'Скорость: 0 об/мин';
+      collectBtn.disabled = true;
+      crankAngle = 0;
+      crankArm.style.transform = `rotate(0deg)`;
+    }
+
+    function closeCrank() {
+      // Автоматически забираем если есть
+      if (pendingEarned > 0.005) {
+        balance = Math.round((balance + pendingEarned) * 100) / 100;
+        updateBalance();
+        pendingEarned = 0;
+      }
+      crankModal.classList.remove('open');
+      isDragging = false;
+    }
+
+    $('crankBtn').addEventListener('click', e => {
+      clickParticles(e, '#22c55e');
+      openCrank();
+    });
+    let justFinishedDrag = false;
+
+    $('closeCrank').addEventListener('click', e => {
+      clickParticles(e, '#f87171');
+      closeCrank();
+    });
+    crankModal.addEventListener('click', e => {
+      // Не закрываем, если только что крутили ручку и отпустили снаружи
+      if (e.target === crankModal && !isDragging && !justFinishedDrag) {
+        closeCrank();
+      }
+    });
+
+    function getAngle(e, el) {
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const x = (e.clientX || e.touches?.[0]?.clientX) - cx;
+      const y = (e.clientY || e.touches?.[0]?.clientY) - cy;
+      return Math.atan2(y, x) * 180 / Math.PI;
+    }
+
+    function onCrankStart(e) {
+      e.preventDefault();
+      isDragging = true;
+      lastAngle = getAngle(e, $('machine'));
+      lastRotTime = performance.now();
+    }
+
+    function onCrankMove(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      const angle = getAngle(e, $('machine'));
+      let delta = angle - lastAngle;
+
+      // Нормализация перехода через ±180
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+
+      // Только вращение по часовой (положительное) даёт деньги, но можно крутить в любую
+      const absDelta = Math.abs(delta);
+      if (absDelta > 0.5) {
+        crankAngle += delta;
+        crankArm.style.transform = `rotate(${crankAngle}deg)`;
+        totalRotation += absDelta;
+        rotations = totalRotation / 360;
+
+        // Деньги: ~2-8 ₽ за полный оборот в зависимости от скорости
+        const now = performance.now();
+        const dt = (now - lastRotTime) / 1000;
+        if (dt > 0.01) {
+          rpm = Math.min(300, (absDelta / 360) / dt * 60);
+          lastRotTime = now;
+        }
+
+        // Чем быстрее крутишь — тем больше за оборот
+        const rate = 1.5 + Math.min(rpm / 80, 4);
+        const earned = (absDelta / 360) * rate;
+        pendingEarned += earned;
+        if (Math.random() < 0.15) { try { sfxCrank(rpm); } catch(err) {} }
+        sessionEarned += earned;
+
+        machineEarned.textContent = `+${fmtMoney(pendingEarned)} ₽`;
+        machineSession.textContent = `За сессию: ${fmtMoney(sessionEarned)} ₽`;
+        machineRpm.textContent = `Скорость: ${Math.floor(rpm)} об/мин`;
+        collectBtn.disabled = pendingEarned < 0.01;
+      }
+      lastAngle = angle;
+    }
+
+    function onCrankEnd() {
+      if (isDragging) {
+        justFinishedDrag = true;
+        setTimeout(() => { justFinishedDrag = false; }, 50);
+      }
+      isDragging = false;
+      rpm = Math.max(0, rpm * 0.5);
+    }
+
+    crankHandle.addEventListener('mousedown', onCrankStart);
+    document.addEventListener('mousemove', onCrankMove);
+    document.addEventListener('mouseup', onCrankEnd);
+    crankHandle.addEventListener('touchstart', onCrankStart, {passive:false});
+    document.addEventListener('touchmove', onCrankMove, {passive:false});
+    document.addEventListener('touchend', onCrankEnd);
+
+    collectBtn.addEventListener('click', e => {
+      if (pendingEarned < 1) return;
+      clickParticles(e, '#4ade80');
+      const take = Math.floor(pendingEarned);
+      balance += take;
+      updateBalance();
+      pendingEarned -= take;
+      machineEarned.textContent = `+${Math.floor(pendingEarned)} ₽`;
+      collectBtn.disabled = pendingEarned < 0.01;
+      try { sfxCollect(); } catch(err) {}
+      spawnConfetti(40);
+    });
+
+
+
+    // ===== БАФФЫ: молоточек + молния =====
+    let ownedHammer = false;
+    let ownedBolt = false;
+    let buffMode = null; // 'hammer' | 'bolt' | null
+    let hammerTarget = null;
+    let boltTarget = null;
+    let hammerUsedThisRace = false;
+    let boltUsedThisRace = false;
+    try {
+      ownedHammer = localStorage.getItem('roachHammer') === '1';
+      ownedBolt = localStorage.getItem('roachBolt') === '1';
+    } catch(e) {}
+
+    function buffSlots() {
+      const n = roaches.length;
+      if (n >= 4) return 2;
+      if (n >= 3) return 1;
+      return 0;
+    }
+    function activeBuffCount() {
+      let c = 0;
+      if (hammerTarget !== null) c++;
+      if (boltTarget !== null) c++;
+      return c;
+    }
+
+    function updateBuffUI() {
+      const buyH = $('buyHammerBtn');
+      const buyB = $('buyBoltBtn');
+      const useH = $('useHammerBtn');
+      const useB = $('useBoltBtn');
+      const hint = $('buffHint');
+      if (!buyH) return;
+
+      const slots = buffSlots();
+      if (ownedHammer) { buyH.style.display = 'none'; useH.style.display = ''; }
+      else { buyH.style.display = ''; useH.style.display = 'none'; }
+      if (ownedBolt) { buyB.style.display = 'none'; useB.style.display = ''; }
+      else { buyB.style.display = ''; useB.style.display = 'none'; }
+
+      const canUse = !racing && slots > 0;
+      useH.disabled = !canUse || hammerUsedThisRace;
+      useB.disabled = !canUse || boltUsedThisRace;
+      useH.classList.toggle('active-hammer', buffMode === 'hammer');
+      useB.classList.toggle('active-bolt', buffMode === 'bolt');
+
+      if (slots === 0) {
+        hint.textContent = 'Баффы с 3+ тараканами (2 баффа с 4+)';
+      } else if (racing) {
+        hint.textContent = 'Гонка идёт...';
+      } else {
+        const parts = [];
+        if (hammerTarget !== null) parts.push('🔨 ' + (roaches[hammerTarget]?.input?.value?.trim() || '#'+(hammerTarget+1)));
+        if (boltTarget !== null) parts.push('⚡ ' + (roaches[boltTarget]?.input?.value?.trim() || '#'+(boltTarget+1)));
+        if (buffMode === 'hammer') hint.textContent = 'Кликни карточку — замедлить (слабо)';
+        else if (buffMode === 'bolt') hint.textContent = 'Кликни карточку — ускорить';
+        else if (parts.length) hint.textContent = 'Активно: ' + parts.join(', ') + ` · слотов ${slots}`;
+        else hint.textContent = `Слотов баффов: ${slots}. Выбери инструмент, потом карточку.`;
+      }
+
+      document.querySelectorAll('.roach-card').forEach((c, i) => {
+        c.classList.toggle('hammer-target', hammerTarget === i);
+        c.classList.toggle('lightning-target', boltTarget === i);
+      });
+      roaches.forEach((r, i) => {
+        if (r.trackEl) {
+          r.trackEl.classList.toggle('hammer-lane', hammerTarget === i);
+          r.trackEl.classList.toggle('lightning-lane', boltTarget === i);
+        }
+      });
+    }
+    // совместимость со старыми вызовами
+    function updateHammerUI() { updateBuffUI(); }
+
+    function buyBuffItem(kind) {
+      const price = 777;
+      if (kind === 'hammer' && ownedHammer) return;
+      if (kind === 'bolt' && ownedBolt) return;
+      if (balance < price) {
+        resultEl.textContent = 'Нужно 777 ₽';
+        resultEl.className = 'result lose';
+        return;
+      }
+      balance = Math.round((balance - price) * 100) / 100;
+      updateBalance();
+      if (kind === 'hammer') {
+        ownedHammer = true;
+        try { localStorage.setItem('roachHammer', '1'); } catch(e) {}
+      } else {
+        ownedBolt = true;
+        try { localStorage.setItem('roachBolt', '1'); } catch(e) {}
+      }
+      try { sfxBuy(); } catch(e) {}
+      updateBuffUI();
+      resultEl.textContent = kind === 'hammer' ? '🔨 Молоточек куплен' : '⚡ Молния куплена';
+      resultEl.className = 'result';
+    }
+
+    $('buyHammerBtn')?.addEventListener('click', e => { clickParticles(e, '#a78bfa'); buyBuffItem('hammer'); });
+    $('buyBoltBtn')?.addEventListener('click', e => { clickParticles(e, '#38bdf8'); buyBuffItem('bolt'); });
+
+    $('useHammerBtn')?.addEventListener('click', e => {
+      clickParticles(e, '#a78bfa');
+      if (!ownedHammer || racing || hammerUsedThisRace || buffSlots() < 1) return;
+      buffMode = buffMode === 'hammer' ? null : 'hammer';
+      updateBuffUI();
+    });
+    $('useBoltBtn')?.addEventListener('click', e => {
+      clickParticles(e, '#38bdf8');
+      if (!ownedBolt || racing || boltUsedThisRace || buffSlots() < 1) return;
+      buffMode = buffMode === 'bolt' ? null : 'bolt';
+      updateBuffUI();
+    });
+
+    function tryBuffSelect(idx) {
+      if (!buffMode || racing) return false;
+      if (buffSlots() < 1) return false;
+
+      if (buffMode === 'hammer') {
+        if (hammerUsedThisRace) return false;
+        // если уже стоит молот на другом — просто перенос
+        if (boltTarget === idx) return false; // нельзя два баффа на одного
+        // слот: если hammer ещё не выбран и уже занят другой бафф, при 1 слоте нельзя
+        if (hammerTarget === null && activeBuffCount() >= buffSlots() && boltTarget !== null) {
+          // можно заменить: снимем bolt? лучше запретить и подсказать
+          $('buffHint').textContent = 'Нет свободного слота баффа';
+          return true;
+        }
+        hammerTarget = idx;
+        buffMode = null;
+        try { sfxBet(); } catch(e) {}
+        updateBuffUI();
+        return true;
+      }
+      if (buffMode === 'bolt') {
+        if (boltUsedThisRace) return false;
+        if (hammerTarget === idx) return false;
+        if (boltTarget === null && activeBuffCount() >= buffSlots() && hammerTarget !== null) {
+          $('buffHint').textContent = 'Нет свободного слота баффа';
+          return true;
+        }
+        boltTarget = idx;
+        buffMode = null;
+        try { sfxBet(); } catch(e) {}
+        updateBuffUI();
+        return true;
+      }
+      return false;
+    }
+    function tryHammerSelect(idx) { return tryBuffSelect(idx); }
+
+    function removeRoach(idx) {
+      if (racing) return;
+      if (roaches.length <= 2) {
+        resultEl.textContent = 'Минимум 2 таракана';
+        return;
+      }
+      // remove DOM
+      const r = roaches[idx];
+      if (r.cardEl) r.cardEl.remove();
+      if (r.trackEl) r.trackEl.remove();
+      roaches.splice(idx, 1);
+      // fix bet / buff indices
+      if (currentBet === idx) currentBet = null;
+      else if (currentBet !== null && currentBet > idx) currentBet--;
+      if (hammerTarget === idx) hammerTarget = null;
+      else if (hammerTarget !== null && hammerTarget > idx) hammerTarget--;
+      if (boltTarget === idx) boltTarget = null;
+      else if (boltTarget !== null && boltTarget > idx) boltTarget--;
+      // reindex cards labels
+      roaches.forEach((rr, i) => {
+        const h = rr.cardEl?.querySelector('h3 span');
+        if (h && h.textContent.startsWith('Таракан')) h.textContent = 'Таракан ' + (i+1);
+        const oddsEl = rr.cardEl?.querySelector('.odds');
+        if (oddsEl) oddsEl.id = 'odds' + i;
+        const label = rr.trackEl?.querySelector('.lane-label');
+        if (label) label.id = 'label' + i;
+        // rebind bet button
+        const betBtn = rr.cardEl?.querySelector('.bet-btn');
+        if (betBtn) {
+          const nb = betBtn.cloneNode(true);
+          betBtn.parentNode.replaceChild(nb, betBtn);
+          nb.addEventListener('click', e => {
+            e.preventDefault(); e.stopPropagation();
+            clickParticles(e, '#ffd700');
+            placeBet(i);
+          });
+        }
+        const rm = rr.cardEl?.querySelector('.remove-roach');
+        if (rm) {
+          const nr = rm.cloneNode(true);
+          rm.parentNode.replaceChild(nr, rm);
+          nr.addEventListener('click', e => {
+            e.preventDefault(); e.stopPropagation();
+            clickParticles(e, '#f87171');
+            removeRoach(i);
+          });
+        }
+      });
+      rollOdds();
+      updateAddButton();
+      updateBuffUI();
+      // clear selection styles
+      document.querySelectorAll('.roach-card').forEach((c, i) => {
+        c.classList.toggle('selected', currentBet === i);
+        const btn = c.querySelector('.bet-btn');
+        if (btn) btn.classList.toggle('active', currentBet === i);
+      });
+    }
+
+    // ===== ЁЛКА =====
+    const TREE_BGS = [
+      { id: 'night', label: 'Ночь', css: 'radial-gradient(ellipse 120% 80% at 50% -10%, #1a3a5c 0%, transparent 50%), radial-gradient(ellipse at 20% 80%, rgba(80,40,120,0.25) 0%, transparent 40%), linear-gradient(180deg, #0c1828 0%, #101828 40%, #0a1a14 100%)' },
+      { id: 'aurora', label: 'Сияние', css: 'radial-gradient(ellipse at 30% 20%, rgba(34,197,94,0.25) 0%, transparent 45%), radial-gradient(ellipse at 70% 10%, rgba(56,189,248,0.3) 0%, transparent 40%), linear-gradient(180deg, #0a1628 0%, #0f1a2a 50%, #0a1810 100%)' },
+      { id: 'warm', label: 'Уют', css: 'radial-gradient(ellipse at 50% 0%, rgba(251,191,36,0.2) 0%, transparent 50%), linear-gradient(180deg, #1a1208 0%, #2a1810 40%, #1a1008 100%)' },
+      { id: 'snowy', label: 'Метель', css: 'radial-gradient(ellipse at 50% 30%, rgba(186,230,253,0.2) 0%, transparent 55%), linear-gradient(180deg, #0f172a 0%, #1e293b 50%, #0f1a14 100%)' },
+      { id: 'pink', label: 'Закат', css: 'radial-gradient(ellipse at 70% 10%, rgba(244,114,182,0.28) 0%, transparent 45%), radial-gradient(ellipse at 20% 60%, rgba(251,146,60,0.15) 0%, transparent 40%), linear-gradient(180deg, #1a0a18 0%, #1a1020 50%, #0a1510 100%)' },
+      { id: 'deep', label: 'Космос', css: 'radial-gradient(circle at 20% 30%, rgba(99,102,241,0.25) 0%, transparent 35%), radial-gradient(circle at 80% 20%, rgba(168,85,247,0.2) 0%, transparent 30%), linear-gradient(180deg, #050510 0%, #0a0a1a 50%, #050a08 100%)' },
+    ];
+
+    const TREE_ITEMS = [
+      { id: 'tree', name: 'Ёлка', price: 800, desc: 'Пышная зелёная ель', type: 'tree' },
+      { id: 'star', name: 'Звезда', price: 450, desc: 'На самую макушку', type: 'star', requires: 'tree' },
+      { id: 'balls_red', name: 'Красные шары', price: 280, desc: 'Классика', type: 'balls', requires: 'tree' },
+      { id: 'balls_gold', name: 'Золотые шары', price: 420, desc: 'Блеск праздника', type: 'balls', requires: 'tree' },
+      { id: 'balls_blue', name: 'Синие шары', price: 280, desc: 'Холодный блеск', type: 'balls', requires: 'tree' },
+      { id: 'balls_purple', name: 'Фиолетовые', price: 360, desc: 'Редкие шары', type: 'balls', requires: 'tree' },
+      { id: 'balls_silver', name: 'Серебро', price: 390, desc: 'Зимний стиль', type: 'balls', requires: 'tree' },
+      { id: 'candy', name: 'Леденцы', price: 220, desc: 'Сладкие игрушки', type: 'balls', requires: 'tree' },
+      { id: 'lights', name: 'Гирлянда', price: 550, desc: 'Мигающие огоньки', type: 'lights', requires: 'tree' },
+      { id: 'lights2', name: 'Огоньки 2', price: 480, desc: 'Ещё больше света', type: 'lights', requires: 'tree' },
+      { id: 'tinsel', name: 'Мишура', price: 300, desc: 'Золотая лента', type: 'tinsel', requires: 'tree' },
+      { id: 'tinsel2', name: 'Мишура 2', price: 280, desc: 'Голубая лента', type: 'tinsel', requires: 'tree' },
+      { id: 'bow', name: 'Бантик', price: 180, desc: 'На ветку', type: 'special', requires: 'tree' },
+      { id: 'bell', name: 'Колокольчики', price: 320, desc: 'Динь-дон', type: 'special', requires: 'tree' },
+      { id: 'snow', name: 'Снег', price: 400, desc: 'Снежинки по окну', type: 'snow', requires: 'tree' },
+      { id: 'gifts', name: 'Подарки', price: 500, desc: 'Коробки под ёлкой', type: 'gifts', requires: 'tree' },
+      { id: 'gifts2', name: 'Ещё подарки', price: 450, desc: 'Дополнительные', type: 'gifts', requires: 'tree' },
+      { id: 'snowman', name: 'Снеговик', price: 700, desc: 'Базовый снеговик', type: 'snowman', requires: 'tree' },
+      { id: 'sm_hat', name: 'Шляпа', price: 220, desc: 'Цилиндр снеговика', type: 'sm_part', requires: 'snowman' },
+      { id: 'sm_nose', name: 'Нос', price: 150, desc: 'Морковка', type: 'sm_part', requires: 'snowman' },
+      { id: 'sm_scarf', name: 'Шарфик', price: 190, desc: 'Красный шарф', type: 'sm_part', requires: 'snowman' },
+      { id: 'sm_arms', name: 'Руки', price: 170, desc: 'Ветки-руки', type: 'sm_part', requires: 'snowman' },
+      { id: 'sm_broom', name: 'Метла', price: 200, desc: 'Метла в руке', type: 'sm_part', requires: 'snowman' },
+    ];
+
+    const BALL_COLORS = {
+      balls_red: '#e11d48', balls_gold: '#ffd700', balls_blue: '#3b82f6',
+      balls_purple: '#a855f7', balls_silver: '#e2e8f0', candy: '#f472b6',
+    };
+        // Случайные точки внутри треугольника кроны
+    function treeRandomPoints(count, seed) {
+      // простой детерминированный RNG от seed (чтобы не прыгало при каждом рендере)
+      let s = (seed * 1103515245 + 12345) >>> 0;
+      const rand = () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return (s & 0xffff) / 0x10000;
+      };
+      const pts = [];
+      const top = 11, bottom = 80;
+      for (let i = 0; i < count; i++) {
+        // y равномерно по высоте кроны
+        const y = top + rand() * (bottom - top);
+        const t = (y - top) / (bottom - top);
+        // полуширина треугольника растёт вниз
+        const half = 4 + t * 34;
+        // x случайно внутри ширины на этой высоте
+        const x = 50 + (rand() * 2 - 1) * half;
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+
+    const BALL_POS = {
+      balls_red:    treeRandomPoints(9, 11),
+      balls_gold:   treeRandomPoints(9, 22),
+      balls_blue:   treeRandomPoints(9, 33),
+      balls_purple: treeRandomPoints(8, 44),
+      balls_silver: treeRandomPoints(8, 55),
+      candy:        treeRandomPoints(9, 66),
+    };
+    const LIGHT_POS = {
+      lights:  treeRandomPoints(14, 77),
+      lights2: treeRandomPoints(13, 88),
+    }
+
+    const TREE_SAVE_VER = 'v3';
+    let ownedTree = new Set();
+    let enabledTree = {};
+    let treeBgId = 'night';
+    try {
+      if (localStorage.getItem('roachTreeSaveVer') !== TREE_SAVE_VER) {
+        localStorage.removeItem('roachTreeOwned');
+        localStorage.removeItem('roachTreeEnabled');
+        localStorage.removeItem('roachTreeBg');
+        localStorage.setItem('roachTreeSaveVer', TREE_SAVE_VER);
+        localStorage.removeItem('roachHammer');
+        localStorage.removeItem('roachBolt');
+        ownedHammer = false;
+        ownedBolt = false;
+        hammerTarget = null;
+        boltTarget = null;
+        hammerUsedThisRace = false;
+        boltUsedThisRace = false;
+        buffMode = null;
+      }
+      const saved = localStorage.getItem('roachTreeOwned');
+      if (saved) {
+        const arr = JSON.parse(saved);
+        if (Array.isArray(arr)) ownedTree = new Set(arr.filter(x => typeof x === 'string'));
+      }
+      const en = localStorage.getItem('roachTreeEnabled');
+      if (en) {
+        const obj = JSON.parse(en);
+        if (obj && typeof obj === 'object') enabledTree = obj;
+      }
+      const bg = localStorage.getItem('roachTreeBg');
+      if (bg && typeof bg === 'string') treeBgId = bg;
+    } catch(e) {
+      ownedTree = new Set();
+      enabledTree = {};
+      treeBgId = 'night';
+    }
+
+    function isEnabled(id) {
+      if (!ownedTree.has(id)) return false;
+      if (id === 'tree') return true;
+      return enabledTree[id] !== false;
+    }
+    function setEnabled(id, on) {
+      enabledTree[id] = !!on;
+      try { localStorage.setItem('roachTreeEnabled', JSON.stringify(enabledTree)); } catch(e) {}
+      renderTreeVisual();
+      renderTreeShop();
+    }
+    function saveTree() {
+      try { localStorage.setItem('roachTreeOwned', JSON.stringify([...ownedTree])); } catch(e) {}
+    }
+
+    function applyTreeBg() {
+      const stage = $('treeStage');
+      if (!stage) return;
+      const bg = TREE_BGS.find(b => b.id === treeBgId) || TREE_BGS[0];
+      stage.style.background = bg.css;
+      document.querySelectorAll('.bg-swatch').forEach(s => {
+        s.classList.toggle('active', s.dataset.id === treeBgId);
+      });
+    }
+
+    function renderBgPicker() {
+      const box = $('bgPicker');
+      if (!box) return;
+      box.innerHTML = '';
+      TREE_BGS.forEach(bg => {
+        const s = document.createElement('button');
+        s.type = 'button';
+        s.className = 'bg-swatch' + (bg.id === treeBgId ? ' active' : '');
+        s.dataset.id = bg.id;
+        s.title = bg.label;
+        s.style.background = bg.css;
+        s.addEventListener('click', e => {
+          clickParticles(e, '#60a5fa');
+          treeBgId = bg.id;
+          try { localStorage.setItem('roachTreeBg', treeBgId); } catch(err) {}
+          applyTreeBg();
+        });
+        box.appendChild(s);
+      });
+    }
+
+    function renderTreeVisual() {
+      const empty = $('treeEmpty');
+      const svg = $('treeSvg');
+      const decor = $('treeDecor');
+      const snowBox = $('treeSnow');
+      const gifts = $('treeGifts');
+      const snowman = $('treeSnowman');
+      decor.innerHTML = '';
+      if (snowBox) snowBox.innerHTML = '';
+      if (gifts) gifts.innerHTML = '';
+      if (snowman) snowman.style.display = 'none';
+
+      applyTreeBg();
+
+      if (!ownedTree.has('tree')) {
+        empty.style.display = 'block';
+        svg.style.display = 'none';
+        return;
+      }
+      empty.style.display = 'none';
+      svg.style.display = 'block';
+      svg.style.filter = 'drop-shadow(0 10px 24px rgba(0,0,0,0.55))';
+
+      if (isEnabled('snow') && snowBox) {
+        for (let i = 0; i < 40; i++) {
+          const f = document.createElement('div');
+          f.className = 'snow-flake';
+          f.textContent = '❄';
+          f.style.left = (Math.random() * 100) + '%';
+          f.style.top = (Math.random() * 100) + '%';
+          f.style.animationDuration = (2.5 + Math.random() * 3.5) + 's';
+          f.style.animationDelay = (Math.random() * 3) + 's';
+          f.style.fontSize = (9 + Math.random() * 12) + 'px';
+          f.style.opacity = 0.45 + Math.random() * 0.5;
+          snowBox.appendChild(f);
+        }
+      }
+
+      if (isEnabled('star')) {
+        const s = document.createElement('div');
+        s.className = 'ornament star';
+        s.textContent = '⭐';
+        s.style.left = '50%';
+        s.style.top = '0%';
+        s.style.transform = 'translate(-50%, -15%)';
+        decor.appendChild(s);
+      }
+
+      for (const [id, positions] of Object.entries(BALL_POS)) {
+        if (!isEnabled(id)) continue;
+        const color = BALL_COLORS[id] || '#fff';
+        positions.forEach(([x, y], i) => {
+          const o = document.createElement('div');
+          o.className = 'ornament ' + (i % 3 === 0 ? 'big' : (i % 3 === 1 ? 'med' : 'small'));
+          o.style.left = x + '%';
+          o.style.top = y + '%';
+          o.style.transform = 'translate(-50%, -50%)';
+          o.style.background = `radial-gradient(circle at 30% 30%, #fff8, ${color})`;
+          o.style.color = color;
+          decor.appendChild(o);
+        });
+      }
+
+      if (isEnabled('tinsel')) {
+        [[18, 40, 20, 3], [36, 32, 36, -4], [54, 24, 52, 4], [72, 16, 68, -3]].forEach(([top, left, width, rot]) => {
+          const t = document.createElement('div');
+          t.className = 'tinsel';
+          t.style.top = top + '%'; t.style.left = left + '%'; t.style.width = width + '%';
+          t.style.transform = `rotate(${rot}deg)`;
+          t.style.background = 'linear-gradient(90deg, transparent, #ffd700, #fbbf24, #ffd700, transparent)';
+          decor.appendChild(t);
+        });
+      }
+      if (isEnabled('tinsel2')) {
+        [[26, 36, 28, -3], [44, 28, 44, 4], [62, 20, 60, -4], [78, 14, 72, 3]].forEach(([top, left, width, rot]) => {
+          const t = document.createElement('div');
+          t.className = 'tinsel';
+          t.style.top = top + '%'; t.style.left = left + '%'; t.style.width = width + '%';
+          t.style.transform = `rotate(${rot}deg)`;
+          t.style.background = 'linear-gradient(90deg, transparent, #22d3ee, #67e8f9, #22d3ee, transparent)';
+          decor.appendChild(t);
+        });
+      }
+
+      for (const [id, positions] of Object.entries(LIGHT_POS)) {
+        if (!isEnabled(id)) continue;
+        const colors = id === 'lights'
+          ? ['#fbbf24','#f87171','#4ade80','#60a5fa','#f472b6']
+          : ['#fff','#22d3ee','#a78bfa','#facc15','#fb7185'];
+        positions.forEach(([x, y], i) => {
+          const l = document.createElement('div');
+          l.className = 'ornament light';
+          l.style.left = x + '%'; l.style.top = y + '%';
+          l.style.transform = 'translate(-50%, -50%)';
+          const c = colors[i % colors.length];
+          l.style.background = c;
+          l.style.boxShadow = `0 0 10px ${c}, 0 0 16px ${c}`;
+          l.style.animationDelay = (i * 0.15) + 's';
+          decor.appendChild(l);
+        });
+      }
+
+      if (isEnabled('bow')) {
+        [[38, 36], [62, 52], [34, 68], [66, 72]].forEach(([x, y]) => {
+          const b = document.createElement('div');
+          b.className = 'ornament';
+          b.style.cssText = `left:${x}%;top:${y}%;transform:translate(-50%,-50%);width:22px;height:22px;background:none;box-shadow:none;font-size:20px;`;
+          b.textContent = '🎀';
+          decor.appendChild(b);
+        });
+      }
+      if (isEnabled('bell')) {
+        [[40, 44], [60, 48], [32, 64], [68, 66]].forEach(([x, y]) => {
+          const b = document.createElement('div');
+          b.className = 'ornament';
+          b.style.cssText = `left:${x}%;top:${y}%;transform:translate(-50%,-50%);width:20px;height:20px;background:none;box-shadow:none;font-size:18px;`;
+          b.textContent = '🔔';
+          decor.appendChild(b);
+        });
+      }
+
+      // Подарки под ёлкой
+      if (gifts && (isEnabled('gifts') || isEnabled('gifts2'))) {
+        const giftColors = [
+          ['#e11d48', '#ffd700'], ['#3b82f6', '#fff'], ['#22c55e', '#fbbf24'],
+          ['#a855f7', '#f472b6'], ['#f97316', '#fff'], ['#06b6d4', '#ffd700']
+        ];
+        const count = (isEnabled('gifts') ? 3 : 0) + (isEnabled('gifts2') ? 3 : 0);
+        for (let i = 0; i < count; i++) {
+          const g = document.createElement('div');
+          g.className = 'gift-box';
+          const [c1, c2] = giftColors[i % giftColors.length];
+          g.style.background = `linear-gradient(145deg, ${c1}, ${c1}cc)`;
+          g.style.width = (24 + (i % 3) * 6) + 'px';
+          g.style.height = (20 + (i % 2) * 6) + 'px';
+          const bow = document.createElement('div');
+          bow.className = 'bow';
+          bow.textContent = '🎀';
+          bow.style.filter = `drop-shadow(0 0 2px ${c2})`;
+          g.appendChild(bow);
+          gifts.appendChild(g);
+        }
+      }
+
+      if (snowman && isEnabled('snowman')) {
+        snowman.style.display = 'block';
+        const show = (id, on) => { const el = $(id); if (el) el.style.display = on ? '' : 'none'; };
+        show('smHat', isEnabled('sm_hat'));
+        show('smNose', isEnabled('sm_nose'));
+        show('smScarf', isEnabled('sm_scarf'));
+        show('smArmL', isEnabled('sm_arms'));
+        show('smArmR', isEnabled('sm_arms'));
+        show('smBroom', isEnabled('sm_broom'));
+      }
+    }
+
+    function renderTreeShop() {
+      const shop = $('treeShop');
+      shop.innerHTML = '';
+      TREE_ITEMS.forEach(item => {
+        const owned = ownedTree.has(item.id);
+        const locked = item.requires && !ownedTree.has(item.requires);
+        const on = isEnabled(item.id);
+        const el = document.createElement('div');
+        el.className = 'shop-item' + (owned ? ' owned' : '') + (locked ? ' locked' : '');
+        let extra = '';
+        if (owned && item.id !== 'tree') {
+          extra = `<div class="toggles">
+            <button type="button" class="toggle-btn ${on ? 'on' : 'off'}" data-on="1">Вкл</button>
+            <button type="button" class="toggle-btn ${!on ? 'on' : 'off'}" data-on="0">Выкл</button>
+          </div>`;
+        }
+        el.innerHTML = `<div class="name">${item.name}</div>
+          <div class="price">${owned ? (item.id === 'tree' ? 'Куплено ✓' : (on ? 'На ёлке' : 'Скрыто')) : fmtMoney(item.price) + ' ₽'}</div>
+          <div class="desc">${locked ? (item.requires === 'snowman' ? 'Сначала купи снеговика' : 'Сначала купи ёлку') : item.desc}</div>${extra}`;
+        if (!owned && !locked) {
+          el.addEventListener('click', e => {
+            if (e.target.closest('.toggle-btn')) return;
+            clickParticles(e, '#22c55e');
+            buyTreeItem(item);
+          });
+        }
+        el.querySelectorAll('.toggle-btn').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            clickParticles(e, on ? '#f87171' : '#4ade80');
+            setEnabled(item.id, btn.dataset.on === '1');
+          });
+        });
+        shop.appendChild(el);
+      });
+      const hint = $('treeHint');
+      if (!ownedTree.has('tree')) hint.textContent = 'Сначала купи ёлку';
+      else if (ownedTree.size >= TREE_ITEMS.length) hint.textContent = 'Всё куплено — включай/выключай и меняй фон';
+      else hint.textContent = 'Украшения, подарки, снеговик и фоны';
+    }
+
+    function buyTreeItem(item) {
+      if (ownedTree.has(item.id)) return;
+      if (item.requires && !ownedTree.has(item.requires)) return;
+      if (balance < item.price) {
+        $('treeHint').textContent = 'Недостаточно денег 😢';
+        return;
+      }
+      balance = Math.round((balance - item.price) * 100) / 100;
+      updateBalance();
+      ownedTree.add(item.id);
+      enabledTree[item.id] = true;
+      saveTree();
+      try { localStorage.setItem('roachTreeEnabled', JSON.stringify(enabledTree)); } catch(e) {}
+      renderTreeVisual();
+      renderTreeShop();
+      try { sfxBuy(); } catch(err) {}
+      spawnConfetti(28);
+    }
+
+    function openTree() {
+      $('treeModal').classList.add('open');
+      renderBgPicker();
+      renderTreeVisual();
+      renderTreeShop();
+    }
+    function closeTree() {
+      $('treeModal').classList.remove('open');
+    }
+
+    function resetAllProgress() {
+      if (!confirm('Сбросить весь прогресс? Ёлка, украшения и баланс вернутся к началу.')) return;
+      ownedTree = new Set();
+      enabledTree = {};
+      treeBgId = 'night';
+      balance = 1000;
+      try {
+        localStorage.removeItem('roachTreeOwned');
+        localStorage.removeItem('roachTreeEnabled');
+        localStorage.removeItem('roachTreeBg');
+        localStorage.setItem('roachTreeSaveVer', TREE_SAVE_VER);
+        localStorage.removeItem('roachHammer');
+        localStorage.removeItem('roachBolt');
+        ownedHammer = false;
+        ownedBolt = false;
+        hammerTarget = null;
+        boltTarget = null;
+        hammerUsedThisRace = false;
+        boltUsedThisRace = false;
+        buffMode = null;
+      } catch(e) {}
+      updateBalance();
+      renderBgPicker();
+      renderTreeVisual();
+      renderTreeShop();
+      $('treeHint').textContent = 'Прогресс сброшен';
+      spawnConfetti(20);
+    }
+
+    $('treeBtn').addEventListener('click', e => {
+      clickParticles(e, '#22c55e');
+      openTree();
+    });
+    $('resetAllProgress').addEventListener('click', e => {
+      clickParticles(e, '#ef4444');
+      resetAllProgress();
+    });
+    $('closeTree').addEventListener('click', e => {
+      clickParticles(e, '#f87171');
+      closeTree();
+    });
+    $('treeModal').addEventListener('click', e => {
+      if (e.target === $('treeModal')) closeTree();
+    });
+
+    // Старт
+    addRoach('Вася');
+    addRoach('Петя');
+    updateBalance();
+    updateBuffUI();
+  </script>
+</body>
+</html>
